@@ -54,3 +54,5 @@ SOLUSI/
 qa/*
 !qa/README.md
 !qa/screenshot.sh
+
+docs-local/
