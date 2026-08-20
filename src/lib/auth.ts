@@ -13,12 +13,6 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL || `http://localhost:${env.PORT}`,
 
-  // ─── Email & Password ──────────────────────────────
-  emailAndPassword: {
-    enabled: true,
-    minPasswordLength: 6,
-  },
-
   // ─── Google OAuth ──────────────────────────────────
   socialProviders: {
     google: {
@@ -51,8 +45,8 @@ export const auth = betterAuth({
     expiresIn: 7 * 24 * 60 * 60,
     updateAge: 24 * 60 * 60,
     storeSessionInDatabase: true,
-    // Cookie cache disabled: role/blocked bisa berubah kapan saja.
-    // Cache cookie akan serve role lama sampai expiry — tidak aman.
+    // Cookie cache disabled: jabatan/blocked bisa berubah kapan saja.
+    // Cache cookie akan serve jabatan lama sampai expiry — tidak aman.
     // Redis secondary storage sudah cukup cepat.
     cookieCache: {
       enabled: false,
@@ -62,10 +56,15 @@ export const auth = betterAuth({
   // ─── Custom User Fields ────────────────────────────
   user: {
     additionalFields: {
-      role: {
+      isSuperAdmin: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+      jabatanId: {
         type: 'string',
         required: false,
-        defaultValue: 'USER',
         input: false,
       },
       blocked: {
@@ -77,8 +76,8 @@ export const auth = betterAuth({
     },
   },
 
-  // ─── Database Hook: set role saat user BARU dibuat ─
-  // Ini memastikan user dari SUPER_ADMIN_EMAILS langsung punya role benar
+  // ─── Database Hook: set isSuperAdmin saat user BARU dibuat ─
+  // Ini memastikan user dari SUPER_ADMIN_EMAILS langsung punya akses benar
   // sejak sesi pertama — sebelum session dibuat, bukan setelahnya.
   databaseHooks: {
     user: {
@@ -86,7 +85,7 @@ export const auth = betterAuth({
         before: async (userData) => {
           const email = (userData as { email?: string }).email ?? ''
           if (env.SUPER_ADMIN_EMAILS.length > 0 && env.SUPER_ADMIN_EMAILS.includes(email)) {
-            return { data: { ...userData, role: 'SUPER_ADMIN' } }
+            return { data: { ...userData, isSuperAdmin: true } }
           }
         },
       },
@@ -128,7 +127,7 @@ export const auth = betterAuth({
 
       const user = await prisma.user.findUnique({
         where: { id: newSession.user.id },
-        select: { blocked: true, email: true, role: true },
+        select: { blocked: true, email: true, isSuperAdmin: true },
       })
 
       // Reject login untuk user yang diblokir
@@ -144,15 +143,15 @@ export const auth = betterAuth({
       if (
         env.SUPER_ADMIN_EMAILS.length > 0 &&
         env.SUPER_ADMIN_EMAILS.includes(user?.email ?? '') &&
-        user?.role !== 'SUPER_ADMIN'
+        !user?.isSuperAdmin
       ) {
         await prisma.user.update({
           where: { id: newSession.user.id },
-          data: { role: 'SUPER_ADMIN' },
+          data: { isSuperAdmin: true },
         })
 
         // Update Redis cache langsung agar getSession() pada request berikutnya
-        // sudah return role SUPER_ADMIN — bukan USER dari cache lama.
+        // sudah return isSuperAdmin true — bukan cache lama.
         // Better Auth stores session di Redis sebagai: key="ba:kv:<token>", value={ session, user }
         const token = newSession.session.token
         const redisKey = `ba:kv:${token}`
@@ -160,13 +159,13 @@ export const auth = betterAuth({
         if (cached) {
           try {
             const parsed = JSON.parse(cached)
-            if (parsed?.user) parsed.user.role = 'SUPER_ADMIN'
+            if (parsed?.user) parsed.user.isSuperAdmin = true
             const ttlSeconds = Math.floor((new Date(newSession.session.expiresAt).getTime() - Date.now()) / 1000)
             if (ttlSeconds > 0) {
               await redis.set(redisKey, JSON.stringify(parsed), 'EX', ttlSeconds)
             }
           } catch {
-            // Delete supaya request berikutnya re-fetch dari DB dengan role benar
+            // Delete supaya request berikutnya re-fetch dari DB dengan status benar
             await redis.del(redisKey)
           }
         }

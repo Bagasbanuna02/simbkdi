@@ -1,7 +1,8 @@
+import type { Prisma } from '../../generated/prisma/client'
 import type { AuthUser } from './auth-middleware'
 import { prisma } from './db'
 
-// Soft delete helpers — use in all Ticket queries
+// Soft delete helpers — kept for future domain models that need soft-delete
 export const notDeleted = { deletedAt: null } as const
 export function softDelete() {
   return { deletedAt: new Date() }
@@ -11,8 +12,10 @@ export function getIp(request: Request): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? request.headers.get('x-real-ip') ?? 'unknown'
 }
 
-export function audit(userId: string | null, action: string, detail: string | null, ip: string) {
-  prisma.auditLog.create({ data: { userId, action, detail, ip } }).catch(() => {})
+export function audit(userId: string | null, action: string, metadata: Record<string, unknown> | null, ip: string) {
+  prisma.auditLog
+    .create({ data: { userId, action, metadata: (metadata ?? undefined) as Prisma.InputJsonValue | undefined, ip } })
+    .catch(() => {})
 }
 
 export function guardSuperAdmin(authUser: AuthUser | null): Response | null {
@@ -21,7 +24,7 @@ export function guardSuperAdmin(authUser: AuthUser | null): Response | null {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
     })
-  if (authUser.blocked || authUser.role !== 'SUPER_ADMIN')
+  if (authUser.blocked || !authUser.isSuperAdmin)
     return new Response(JSON.stringify({ error: 'Forbidden' }), {
       status: 403,
       headers: { 'Content-Type': 'application/json' },
@@ -29,13 +32,14 @@ export function guardSuperAdmin(authUser: AuthUser | null): Response | null {
   return null
 }
 
-export function guardQcOrAdmin(authUser: AuthUser | null): Response | null {
+// true if isSuperAdmin, or the user's Jabatan has been granted `permissionKey`
+export function guardHasPermission(authUser: AuthUser | null, permissionKey: string): Response | null {
   if (!authUser)
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
     })
-  if (authUser.blocked || !['QC', 'ADMIN', 'SUPER_ADMIN'].includes(authUser.role))
+  if (authUser.blocked || !(authUser.isSuperAdmin || authUser.jabatanPermissions.includes(permissionKey)))
     return new Response(JSON.stringify({ error: 'Forbidden' }), {
       status: 403,
       headers: { 'Content-Type': 'application/json' },

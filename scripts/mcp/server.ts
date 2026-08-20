@@ -9,7 +9,6 @@ import { logsAdmin, logsReadonly } from './tools/logs'
 import { presenceTools } from './tools/presence'
 import { projectTools } from './tools/project'
 import { redisTools } from './tools/redis'
-import { ticketTools } from './tools/tickets'
 import type { McpScope, ToolModule } from './tools/shared'
 
 export type { McpScope }
@@ -29,7 +28,6 @@ const ADMIN_MODULES: ToolModule[] = [
   adminTools,
   devTools,
   redisTools,
-  ticketTools,
 ]
 
 export function createMcpServer(scope: McpScope = 'admin'): McpServer {

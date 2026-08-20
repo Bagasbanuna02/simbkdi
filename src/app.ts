@@ -17,7 +17,6 @@ import { adminUsersRouter } from './routes/admin/users'
 import { changelogRouter } from './routes/changelog'
 import { devAuthRouter } from './routes/dev-auth'
 import { llmsRouter } from './routes/llms'
-import { ticketsRouter } from './routes/tickets'
 
 export function createApp() {
   appLog('info', 'Server starting')
@@ -43,7 +42,6 @@ export function createApp() {
       .use(adminUsersRouter)
       .use(adminLogsRouter)
       .use(adminInfoRouter)
-      .use(ticketsRouter)
       .use(changelogRouter)
       .use(llmsRouter)
 
@@ -108,7 +106,7 @@ export function createApp() {
             return
           }
           const user = session.user as any
-          const isAdmin = user.role === 'SUPER_ADMIN' || user.role === 'ADMIN'
+          const isAdmin = Boolean(user.isSuperAdmin)
           ;(ws.data as unknown as { userId: string }).userId = user.id
           addConnection(ws as any, user.id, isAdmin)
         },

@@ -18,7 +18,7 @@ Each file exports a named `*Route` const via `createRoute`. Never use `createFil
 | `index.tsx` | `indexRoute` | `/` | public |
 | `login.tsx` | `loginRoute` | `/login` | public, `validateSearch` for `?error=` |
 | `dev.tsx` | `devRoute` | `/dev` | SUPER_ADMIN, `validateSearch` for `?tab=` |
-| `dashboard.tsx` | `dashboardRoute` | `/dashboard` | ADMIN+QC, `validateSearch` for `?tab=` |
+| `dashboard.tsx` | `dashboardRoute` | `/dashboard` | punya jabatan (or SUPER_ADMIN), `validateSearch` for `?tab=` |
 | `profile.tsx` | `profileRoute` | `/profile` | authenticated |
 | `blocked.tsx` | `blockedRoute` | `/blocked` | authenticated |
 | `changelog.tsx` | `changelogRoute` | `/changelog` | authenticated — full version history from `GET /api/changelog?all=true` |
@@ -27,15 +27,15 @@ Each file exports a named `*Route` const via `createRoute`. Never use `createFil
 
 ## Hooks
 
-- `src/frontend/hooks/useAuth.ts` — `useSession()`, `useLogin()`, `useLogout()`, `getDefaultRoute(role)`
-  - Uses Better Auth React client (`src/lib/auth-client.ts`)
+- `src/frontend/hooks/useAuth.ts` — `useSession()`, `useLogout()`, `getDefaultRoute(user)`
+  - `getDefaultRoute` branches on `isSuperAdmin` / `jabatanId != null` / neither → `/dev`, `/dashboard`, `/profile`
+  - Uses Better Auth React client (`src/lib/auth-client.ts`) — Google OAuth only, no email/password login helper
   - `beforeLoad` in each route calls `authClient.getSession()` via `queryClient.ensureQueryData`
 - `src/frontend/hooks/usePresence.ts` — WebSocket auto-connect, exposes `onlineUserIds`
 
 ## Components (`src/frontend/components/`)
 
 - `ThemeToggle.tsx` — dark/light toggle, used across all pages
-- `TicketsPanel.tsx` — shared between `/dev` and `/dashboard`, QC-scoped when role=QC
 - `WhatsNewModal.tsx` — "What's New" modal shown on app load when version changes. Compares `/api/version` vs `localStorage.last_seen_version`; fetches `/api/changelog` and shows a Mantine modal with Added/Changed/Fixed/Removed sections. Dismissed version is saved to `localStorage`.
 - `NotFound.tsx` — 404 page
 - `ErrorPage.tsx` — error boundary

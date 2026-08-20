@@ -7,7 +7,7 @@ let testUserId: string
 
 beforeAll(async () => {
   await cleanupTestData()
-  const user = await seedTestUser('logout-test@example.com', 'pass123', 'Logout Tester')
+  const user = await seedTestUser('logout-test@example.com', 'Logout Tester')
   testUserId = user.id
 })
 

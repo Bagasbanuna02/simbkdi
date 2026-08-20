@@ -41,30 +41,36 @@ function SessionsFlowInner() {
       userY += 100
     }
 
-    const roles: { role: string; color: string; routes: string[] }[] = [
-      { role: 'SUPER_ADMIN', color: 'red', routes: ['/dev', '/dashboard', '/profile'] },
-      { role: 'ADMIN', color: 'orange', routes: ['/dashboard', '/profile'] },
-      { role: 'USER', color: 'blue', routes: ['/profile'] },
-    ]
+    const jabatanGroups = Object.keys(data.summary.byJabatan)
+    const jabatanColor = (label: string) =>
+      label === 'SUPER_ADMIN' ? 'red' : label === 'Belum ada jabatan' ? 'blue' : 'violet'
+    const jabatanRoutes = (label: string) =>
+      label === 'SUPER_ADMIN' ? ['/dev', '/dashboard', '/profile'] : ['/dashboard', '/profile']
 
-    roles.forEach((r, i) => {
-      const id = `role_${r.role}`
+    jabatanGroups.forEach((label, i) => {
+      const id = `jabatan_${label}`
       nodes.push({
         id,
         type: 'roleAccess',
         position: flow.loadPos?.[id] ?? { x: 350, y: i * 150 },
-        data: { label: r.role, routes: r.routes, color: r.color, count: data.summary.byRole[r.role] || 0 },
+        data: {
+          label,
+          routes: jabatanRoutes(label),
+          color: jabatanColor(label),
+          count: data.summary.byJabatan[label] || 0,
+        },
       })
     })
 
     for (const [userId, sessions] of userMap) {
-      const role = sessions[0].userRole
+      const first = sessions[0]
+      const label = first.userIsSuperAdmin ? 'SUPER_ADMIN' : (first.userJabatan ?? 'Belum ada jabatan')
       edges.push({
-        id: `sess_${userId}_${role}`,
+        id: `sess_${userId}_${label}`,
         source: `user_${userId}`,
-        target: `role_${role}`,
+        target: `jabatan_${label}`,
         style: {
-          stroke: `var(--mantine-color-${role === 'SUPER_ADMIN' ? 'red' : role === 'ADMIN' ? 'orange' : 'blue'}-4)`,
+          stroke: `var(--mantine-color-${jabatanColor(label)}-4)`,
           strokeWidth: 1.5,
         },
         markerEnd: { type: MarkerType.ArrowClosed, width: 10, height: 10 },

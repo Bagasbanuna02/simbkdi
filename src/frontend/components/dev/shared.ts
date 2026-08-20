@@ -4,11 +4,13 @@ export * from './shared.types'
 
 export const PAGE_SIZE = 25
 
-export const roleBadge: Record<string, { color: string; label: string }> = {
-  USER: { color: 'blue', label: 'User' },
-  QC: { color: 'cyan', label: 'QC' },
-  ADMIN: { color: 'violet', label: 'Admin' },
-  SUPER_ADMIN: { color: 'red', label: 'Super Admin' },
+export function jabatanBadge(u: { isSuperAdmin: boolean; jabatan: { nama: string } | null }): {
+  color: string
+  label: string
+} {
+  if (u.isSuperAdmin) return { color: 'red', label: 'Super Admin' }
+  if (u.jabatan) return { color: 'violet', label: u.jabatan.nama }
+  return { color: 'blue', label: 'Belum ada jabatan' }
 }
 
 export const levelBadge: Record<string, { color: string }> = {
@@ -22,11 +24,12 @@ export const actionBadge: Record<string, { color: string; label: string }> = {
   LOGOUT: { color: 'gray', label: 'Logout' },
   LOGIN_FAILED: { color: 'orange', label: 'Login Failed' },
   LOGIN_BLOCKED: { color: 'red', label: 'Login Blocked' },
-  ROLE_CHANGED: { color: 'violet', label: 'Role Changed' },
   BLOCKED: { color: 'red', label: 'Blocked' },
   UNBLOCKED: { color: 'teal', label: 'Unblocked' },
-  TICKET_CREATED: { color: 'blue', label: 'Ticket Created' },
-  TICKET_UPDATED: { color: 'indigo', label: 'Ticket Updated' },
+  JABATAN_ASSIGNED: { color: 'violet', label: 'Jabatan Assigned' },
+  JABATAN_CREATED: { color: 'green', label: 'Jabatan Created' },
+  JABATAN_UPDATED: { color: 'indigo', label: 'Jabatan Updated' },
+  JABATAN_DELETED: { color: 'red', label: 'Jabatan Deleted' },
 }
 
 export const METHOD_COLORS: Record<string, string> = {
@@ -44,8 +47,7 @@ export const AUTH_COLORS: Record<string, string> = {
   public: 'gray',
   authenticated: 'blue',
   superAdmin: 'red',
-  admin: 'violet',
-  qcOrAdmin: 'cyan',
+  hasPermission: 'cyan',
   secret: 'orange',
 }
 
@@ -53,7 +55,6 @@ export const CATEGORY_COLORS: Record<string, string> = {
   frontend: 'blue',
   auth: 'green',
   admin: 'violet',
-  tickets: 'orange',
   utility: 'gray',
   mcp: 'yellow',
   realtime: 'teal',

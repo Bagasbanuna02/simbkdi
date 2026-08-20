@@ -1,12 +1,15 @@
 import { test, expect, describe } from 'bun:test'
-import { guardSuperAdmin, guardQcOrAdmin, guardAuth, getIp, notDeleted, softDelete } from '../../src/lib/route-helpers'
+import { guardSuperAdmin, guardHasPermission, guardAuth, getIp, notDeleted, softDelete } from '../../src/lib/route-helpers'
 import type { AuthUser } from '../../src/lib/auth-middleware'
 
 const makeUser = (overrides: Partial<AuthUser> = {}): AuthUser => ({
   id: 'user-1',
   email: 'test@example.com',
   name: 'Test',
-  role: 'USER',
+  isSuperAdmin: false,
+  jabatanId: null,
+  jabatanNama: null,
+  jabatanPermissions: [],
   blocked: false,
   ...overrides,
 })
@@ -18,22 +21,20 @@ describe('guardSuperAdmin', () => {
     expect(res!.status).toBe(401)
   })
 
-  test('returns 403 when role is not SUPER_ADMIN', async () => {
-    for (const role of ['USER', 'QC', 'ADMIN'] as const) {
-      const res = guardSuperAdmin(makeUser({ role }))
-      expect(res).not.toBeNull()
-      expect(res!.status).toBe(403)
-    }
+  test('returns 403 when not SUPER_ADMIN', () => {
+    const res = guardSuperAdmin(makeUser({ isSuperAdmin: false }))
+    expect(res).not.toBeNull()
+    expect(res!.status).toBe(403)
   })
 
   test('returns 403 when blocked even if SUPER_ADMIN', () => {
-    const res = guardSuperAdmin(makeUser({ role: 'SUPER_ADMIN', blocked: true }))
+    const res = guardSuperAdmin(makeUser({ isSuperAdmin: true, blocked: true }))
     expect(res).not.toBeNull()
     expect(res!.status).toBe(403)
   })
 
   test('returns null for valid SUPER_ADMIN', () => {
-    expect(guardSuperAdmin(makeUser({ role: 'SUPER_ADMIN' }))).toBeNull()
+    expect(guardSuperAdmin(makeUser({ isSuperAdmin: true }))).toBeNull()
   })
 
   test('response body is valid JSON', async () => {
@@ -41,27 +42,44 @@ describe('guardSuperAdmin', () => {
     const body = await res!.json()
     expect(body.error).toBeDefined()
   })
+
+  test('auto-promoted user (isSuperAdmin set post-signup) passes the guard', () => {
+    // Mirrors auth.ts's SUPER_ADMIN_EMAILS promotion: once isSuperAdmin flips
+    // to true on an existing user, the guard must grant access immediately.
+    const promoted = makeUser({ isSuperAdmin: false })
+    expect(guardSuperAdmin(promoted)!.status).toBe(403)
+    const afterPromotion = { ...promoted, isSuperAdmin: true }
+    expect(guardSuperAdmin(afterPromotion)).toBeNull()
+  })
 })
 
-describe('guardQcOrAdmin', () => {
+describe('guardHasPermission', () => {
   test('returns 401 when authUser is null', () => {
-    expect(guardQcOrAdmin(null)!.status).toBe(401)
+    expect(guardHasPermission(null, 'kas.write')!.status).toBe(401)
   })
 
-  test('returns 403 for USER role', () => {
-    expect(guardQcOrAdmin(makeUser({ role: 'USER' }))!.status).toBe(403)
+  test('returns 403 when user has no jabatan permissions', () => {
+    expect(guardHasPermission(makeUser(), 'kas.write')!.status).toBe(403)
   })
 
-  test('returns 403 when blocked', () => {
-    for (const role of ['QC', 'ADMIN', 'SUPER_ADMIN'] as const) {
-      expect(guardQcOrAdmin(makeUser({ role, blocked: true }))!.status).toBe(403)
-    }
+  test('returns 403 when jabatan lacks the specific permission', () => {
+    const user = makeUser({ jabatanId: 'j1', jabatanNama: 'Bendahara', jabatanPermissions: ['kas.read'] })
+    expect(guardHasPermission(user, 'kas.write')!.status).toBe(403)
   })
 
-  test('returns null for QC, ADMIN, SUPER_ADMIN', () => {
-    for (const role of ['QC', 'ADMIN', 'SUPER_ADMIN'] as const) {
-      expect(guardQcOrAdmin(makeUser({ role }))).toBeNull()
-    }
+  test('returns 403 when blocked even with the permission', () => {
+    const user = makeUser({ jabatanPermissions: ['kas.write'], blocked: true })
+    expect(guardHasPermission(user, 'kas.write')!.status).toBe(403)
+  })
+
+  test('returns null when jabatan has the permission', () => {
+    const user = makeUser({ jabatanId: 'j1', jabatanNama: 'Bendahara', jabatanPermissions: ['kas.write'] })
+    expect(guardHasPermission(user, 'kas.write')).toBeNull()
+  })
+
+  test('returns null for SUPER_ADMIN regardless of permission list', () => {
+    const user = makeUser({ isSuperAdmin: true, jabatanPermissions: [] })
+    expect(guardHasPermission(user, 'kas.write')).toBeNull()
   })
 })
 
@@ -71,15 +89,13 @@ describe('guardAuth', () => {
   })
 
   test('returns 403 when blocked', () => {
-    for (const role of ['USER', 'QC', 'ADMIN', 'SUPER_ADMIN'] as const) {
-      expect(guardAuth(makeUser({ role, blocked: true }))!.status).toBe(403)
-    }
+    expect(guardAuth(makeUser({ blocked: true }))!.status).toBe(403)
   })
 
-  test('returns null for any non-blocked user', () => {
-    for (const role of ['USER', 'QC', 'ADMIN', 'SUPER_ADMIN'] as const) {
-      expect(guardAuth(makeUser({ role }))).toBeNull()
-    }
+  test('returns null for any non-blocked authenticated user', () => {
+    expect(guardAuth(makeUser())).toBeNull()
+    expect(guardAuth(makeUser({ isSuperAdmin: true }))).toBeNull()
+    expect(guardAuth(makeUser({ jabatanId: 'j1', jabatanPermissions: ['kas.read'] }))).toBeNull()
   })
 })
 

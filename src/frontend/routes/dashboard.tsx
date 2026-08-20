@@ -18,7 +18,6 @@ import { modals } from '@mantine/modals'
 import { createRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
-  TbBug,
   TbCalendar,
   TbChevronRight,
   TbClipboardList,
@@ -36,7 +35,6 @@ import {
   TbSun,
   TbUser,
 } from 'react-icons/tb'
-import { TicketsPanel } from '@/frontend/components/TicketsPanel'
 import { UserAvatar } from '@/frontend/components/UserAvatar'
 import { openWhatsNew } from '@/frontend/components/WhatsNewModal'
 import { useLogout, useSession } from '@/frontend/hooks/useAuth'
@@ -47,7 +45,7 @@ import { OrdersPanel } from './dashboard/OrdersPanel'
 import { OverviewPanel } from './dashboard/OverviewPanel'
 import { PlaceholderPanel } from './dashboard/PlaceholderPanel'
 
-const validTabs = ['dashboard', 'tickets', 'analytics', 'orders', 'messages', 'calendar', 'settings'] as const
+const validTabs = ['dashboard', 'analytics', 'orders', 'messages', 'calendar', 'settings'] as const
 
 export const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -67,11 +65,7 @@ export const dashboardRoute = createRoute({
       if (!data?.user) throw redirect({ to: '/login' })
       const user = data.user
       if (user.blocked) throw redirect({ to: '/blocked' })
-      if (user.role === 'USER') throw redirect({ to: '/profile' })
-      const search = window.location.search
-      if (user.role === 'QC' && !search.includes('tab=')) {
-        throw redirect({ to: '/dashboard', search: { tab: 'tickets' } })
-      }
+      if (!user.isSuperAdmin && !user.jabatanId) throw redirect({ to: '/profile' })
     } catch (e) {
       if (e instanceof Error) throw redirect({ to: '/login' })
       throw e
@@ -85,17 +79,15 @@ type NavItem = {
   icon: typeof TbLayoutDashboard
   key: string
   badge?: number
-  adminOnly?: boolean
 }
 
 const navItemsAll: NavItem[] = [
-  { label: 'Dashboard', icon: TbLayoutDashboard, key: 'dashboard', adminOnly: true },
-  { label: 'Tickets', icon: TbBug, key: 'tickets' },
-  { label: 'Analytics', icon: TbReportAnalytics, key: 'analytics', adminOnly: true },
-  { label: 'Orders', icon: TbClipboardList, key: 'orders', adminOnly: true },
-  { label: 'Messages', icon: TbMessages, key: 'messages', badge: 3, adminOnly: true },
-  { label: 'Calendar', icon: TbCalendar, key: 'calendar', adminOnly: true },
-  { label: 'Settings', icon: TbSettings, key: 'settings', adminOnly: true },
+  { label: 'Dashboard', icon: TbLayoutDashboard, key: 'dashboard' },
+  { label: 'Analytics', icon: TbReportAnalytics, key: 'analytics' },
+  { label: 'Orders', icon: TbClipboardList, key: 'orders' },
+  { label: 'Messages', icon: TbMessages, key: 'messages', badge: 3 },
+  { label: 'Calendar', icon: TbCalendar, key: 'calendar' },
+  { label: 'Settings', icon: TbSettings, key: 'settings' },
 ]
 
 function DashboardPage() {
@@ -104,8 +96,7 @@ function DashboardPage() {
   const { colorScheme, toggleColorScheme } = useMantineColorScheme()
   const user = data?.user
   const { tab: active } = dashboardRoute.useSearch()
-  const isQcOnly = user?.role === 'QC'
-  const navItems = navItemsAll.filter((item) => (isQcOnly ? !item.adminOnly : true))
+  const navItems = navItemsAll
   const navigate = useNavigate()
   const [mobileOpened, { toggle: toggleMobile, close: closeMobile }] = useDisclosure(false)
   const isMobile = useMediaQuery('(max-width: 48em)')
@@ -231,7 +222,7 @@ function DashboardPage() {
             ),
           )}
 
-          {user?.role === 'SUPER_ADMIN' &&
+          {user?.isSuperAdmin &&
             (collapsed ? (
               <Tooltip label="Dev Console" position="right">
                 <ActionIcon
@@ -297,7 +288,7 @@ function DashboardPage() {
                 <Menu position="right-end" withArrow shadow="md">
                   <Menu.Target>
                     <Box style={{ cursor: 'pointer', display: 'inline-flex' }}>
-                      <UserAvatar user={user} color={user?.role === 'SUPER_ADMIN' ? 'red' : 'violet'} size="sm" />
+                      <UserAvatar user={user} color={user?.isSuperAdmin ? 'red' : 'violet'} size="sm" />
                     </Box>
                   </Menu.Target>
                   <Menu.Dropdown>
@@ -328,7 +319,7 @@ function DashboardPage() {
               <Group justify="space-between" wrap="nowrap">
                 <Group gap="xs" wrap="nowrap" style={{ overflow: 'hidden', flex: 1 }}>
                   <div style={{ flexShrink: 0 }}>
-                    <UserAvatar user={user} color={user?.role === 'SUPER_ADMIN' ? 'red' : 'violet'} size="sm" />
+                    <UserAvatar user={user} color={user?.isSuperAdmin ? 'red' : 'violet'} size="sm" />
                   </div>
                   <div style={{ overflow: 'hidden', flex: 1 }}>
                     <Text size="xs" fw={500} truncate>
@@ -372,17 +363,16 @@ function DashboardPage() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        {active === 'dashboard' && !isQcOnly && <OverviewPanel />}
-        {active === 'tickets' && <TicketsPanel />}
-        {active === 'analytics' && !isQcOnly && <AnalyticsPanel />}
-        {active === 'orders' && !isQcOnly && <OrdersPanel />}
-        {active === 'messages' && !isQcOnly && (
+        {active === 'dashboard' && <OverviewPanel />}
+        {active === 'analytics' && <AnalyticsPanel />}
+        {active === 'orders' && <OrdersPanel />}
+        {active === 'messages' && (
           <PlaceholderPanel title="Messages" desc="Kelola pesan dan notifikasi." icon={TbMessages} />
         )}
-        {active === 'calendar' && !isQcOnly && (
+        {active === 'calendar' && (
           <PlaceholderPanel title="Calendar" desc="Jadwal dan agenda kegiatan." icon={TbCalendar} />
         )}
-        {active === 'settings' && !isQcOnly && (
+        {active === 'settings' && (
           <PlaceholderPanel title="Settings" desc="Pengaturan akun dan aplikasi." icon={TbSettings} />
         )}
       </AppShell.Main>

@@ -1,15 +1,21 @@
-import type { Role } from '@/frontend/hooks/useAuth'
-
 // ─── Domain Types ──────────────────────────────────────────────────────────
 
 export interface AdminUser {
   id: string
   name: string
   email: string
-  role: Role
+  isSuperAdmin: boolean
+  jabatanId: string | null
+  jabatan: { nama: string } | null
   blocked: boolean
   createdAt: string
   image?: string | null
+}
+
+export interface JabatanOption {
+  id: string
+  nama: string
+  isKetuaUmum: boolean
 }
 
 export interface AppLogEntry {
@@ -153,7 +159,8 @@ export interface SessionData {
     userId: string
     userName: string
     userEmail: string
-    userRole: string
+    userIsSuperAdmin: boolean
+    userJabatan: string | null
     userBlocked: boolean
     isOnline: boolean
     createdAt: string
@@ -165,7 +172,7 @@ export interface SessionData {
     activeSessions: number
     expiredSessions: number
     onlineUsers: number
-    byRole: Record<string, number>
+    byJabatan: Record<string, number>
   }
 }
 

@@ -4,22 +4,23 @@ import { createTestApp, seedTestUser, createTestSession, cleanupTestData, prisma
 const app = createTestApp()
 
 let superAdminId: string
-let adminId: string
+let bendaharaJabatanId: string
 let userId: string
 let superAdminCookie: string
-let adminCookie: string
 let userCookie: string
 
 beforeAll(async () => {
   await cleanupTestData()
-  const sa = await seedTestUser('sa@test.com', 'pass123', 'Super Admin', 'SUPER_ADMIN')
-  const adm = await seedTestUser('adm@test.com', 'pass123', 'Admin User', 'ADMIN')
-  const usr = await seedTestUser('usr@test.com', 'pass123', 'Regular User', 'USER')
+  const jabatan = await prisma.jabatan.create({
+    data: { nama: 'Bendahara', permissions: ['kas.write'] },
+  })
+  bendaharaJabatanId = jabatan.id
+
+  const sa = await seedTestUser('sa@test.com', 'Super Admin', { isSuperAdmin: true })
+  const usr = await seedTestUser('usr@test.com', 'Regular User')
   superAdminId = sa.id
-  adminId = adm.id
   userId = usr.id
   superAdminCookie = `better-auth.session_token=${await createTestSession(superAdminId)}`
-  adminCookie = `better-auth.session_token=${await createTestSession(adminId)}`
   userCookie = `better-auth.session_token=${await createTestSession(userId)}`
 })
 
@@ -35,12 +36,10 @@ describe('GET /api/admin/users', () => {
   })
 
   test('returns 403 for non-SUPER_ADMIN', async () => {
-    for (const cookie of [adminCookie, userCookie]) {
-      const res = await app.handle(new Request('http://localhost/api/admin/users', {
-        headers: { cookie },
-      }))
-      expect(res.status).toBe(403)
-    }
+    const res = await app.handle(new Request('http://localhost/api/admin/users', {
+      headers: { cookie: userCookie },
+    }))
+    expect(res.status).toBe(403)
   })
 
   test('returns user list for SUPER_ADMIN', async () => {
@@ -50,82 +49,136 @@ describe('GET /api/admin/users', () => {
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(Array.isArray(body.users)).toBe(true)
-    expect(body.users.length).toBeGreaterThanOrEqual(3)
-    // should not expose password
-    expect(body.users[0].password).toBeUndefined()
-    // should include required fields
-    const fields = ['id', 'name', 'email', 'role', 'blocked', 'createdAt']
-    for (const f of fields) expect(body.users[0][f]).toBeDefined()
+    expect(body.users.length).toBeGreaterThanOrEqual(2)
+    // should include required fields, incl. jabatan relation
+    const fields = ['id', 'name', 'email', 'isSuperAdmin', 'jabatanId', 'jabatan', 'blocked', 'createdAt']
+    for (const f of fields) expect(f in body.users[0]).toBe(true)
   })
 })
 
-describe('PUT /api/admin/users/:id/role', () => {
+describe('GET /api/admin/jabatan', () => {
   test('returns 401 without session', async () => {
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/role`, {
+    const res = await app.handle(new Request('http://localhost/api/admin/jabatan'))
+    expect(res.status).toBe(401)
+  })
+
+  test('returns 403 for non-SUPER_ADMIN', async () => {
+    const res = await app.handle(new Request('http://localhost/api/admin/jabatan', {
+      headers: { cookie: userCookie },
+    }))
+    expect(res.status).toBe(403)
+  })
+
+  test('returns jabatan list with id, nama, isKetuaUmum for SUPER_ADMIN', async () => {
+    const res = await app.handle(new Request('http://localhost/api/admin/jabatan', {
+      headers: { cookie: superAdminCookie },
+    }))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(Array.isArray(body.jabatan)).toBe(true)
+    const bendahara = body.jabatan.find((j: any) => j.id === bendaharaJabatanId)
+    expect(bendahara).toBeDefined()
+    expect(bendahara.nama).toBe('Bendahara')
+    expect(bendahara.isKetuaUmum).toBe(false)
+    // permissions is not part of the picker payload
+    expect(bendahara.permissions).toBeUndefined()
+  })
+})
+
+describe('PUT /api/admin/users/:id/jabatan', () => {
+  test('returns 401 without session', async () => {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'ADMIN' }),
+      body: JSON.stringify({ jabatanId: bendaharaJabatanId }),
     }))
     expect(res.status).toBe(401)
   })
 
   test('returns 403 for non-SUPER_ADMIN', async () => {
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/role`, {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
       method: 'PUT',
-      headers: { cookie: adminCookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'ADMIN' }),
+      headers: { cookie: userCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jabatanId: bendaharaJabatanId }),
     }))
     expect(res.status).toBe(403)
   })
 
-  test('successfully changes USER to ADMIN', async () => {
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/role`, {
+  test('assigns a jabatan to a user', async () => {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
       method: 'PUT',
       headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'ADMIN' }),
+      body: JSON.stringify({ jabatanId: bendaharaJabatanId }),
     }))
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.user.role).toBe('ADMIN')
+    expect(body.user.jabatanId).toBe(bendaharaJabatanId)
 
-    // Verify in DB
-    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } })
-    expect(dbUser!.role).toBe('ADMIN')
-
-    // Restore
-    await prisma.user.update({ where: { id: userId }, data: { role: 'USER' } })
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { jabatanId: true } })
+    expect(dbUser!.jabatanId).toBe(bendaharaJabatanId)
   })
 
-  test('rejects invalid roles', async () => {
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/role`, {
+  test('unassigns a jabatan by passing null', async () => {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
       method: 'PUT',
       headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'SUPER_ADMIN' }),
+      body: JSON.stringify({ jabatanId: null }),
     }))
-    // 422 = Elysia body schema validation (SUPER_ADMIN not in union), 400 = app logic
-    expect([400, 422]).toContain(res.status)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.user.jabatanId).toBeNull()
+
+    const dbUser = await prisma.user.findUnique({ where: { id: userId }, select: { jabatanId: true } })
+    expect(dbUser!.jabatanId).toBeNull()
   })
 
-  test('cannot change own role', async () => {
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${superAdminId}/role`, {
+  test('rejects an unknown jabatanId', async () => {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
       method: 'PUT',
       headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'ADMIN' }),
+      body: JSON.stringify({ jabatanId: 'does-not-exist' }),
     }))
     expect(res.status).toBe(400)
     const body = await res.json()
-    expect(body.error).toContain('sendiri')
+    expect(body.error).toContain('tidak ditemukan')
   })
 
-  test('cannot change role of another SUPER_ADMIN', async () => {
-    const sa2 = await seedTestUser('sa2@test.com', 'pass123', 'SA2', 'SUPER_ADMIN')
-    const res = await app.handle(new Request(`http://localhost/api/admin/users/${sa2.id}/role`, {
+  test('returns 404 for unknown user', async () => {
+    const res = await app.handle(new Request('http://localhost/api/admin/users/does-not-exist/jabatan', {
       method: 'PUT',
       headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'ADMIN' }),
+      body: JSON.stringify({ jabatanId: null }),
+    }))
+    expect(res.status).toBe(404)
+  })
+
+  test('cannot change jabatan of a SUPER_ADMIN', async () => {
+    const res = await app.handle(new Request(`http://localhost/api/admin/users/${superAdminId}/jabatan`, {
+      method: 'PUT',
+      headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jabatanId: bendaharaJabatanId }),
     }))
     expect(res.status).toBe(400)
-    await prisma.user.delete({ where: { id: sa2.id } })
+    const body = await res.json()
+    expect(body.error).toContain('SUPER_ADMIN')
+  })
+
+  test('records a JABATAN_ASSIGNED audit log entry', async () => {
+    await app.handle(new Request(`http://localhost/api/admin/users/${userId}/jabatan`, {
+      method: 'PUT',
+      headers: { cookie: superAdminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jabatanId: bendaharaJabatanId }),
+    }))
+    // audit() fires without awaiting inside the handler — poll briefly for it to land
+    let entry = null
+    for (let i = 0; i < 10 && !entry; i++) {
+      entry = await prisma.auditLog.findFirst({
+        where: { userId, action: 'JABATAN_ASSIGNED' },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (!entry) await new Promise((r) => setTimeout(r, 20))
+    }
+    expect(entry).not.toBeNull()
   })
 })
 
@@ -142,7 +195,7 @@ describe('PUT /api/admin/users/:id/block', () => {
   test('returns 403 for non-SUPER_ADMIN', async () => {
     const res = await app.handle(new Request(`http://localhost/api/admin/users/${userId}/block`, {
       method: 'PUT',
-      headers: { cookie: adminCookie, 'Content-Type': 'application/json' },
+      headers: { cookie: userCookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ blocked: true }),
     }))
     expect(res.status).toBe(403)

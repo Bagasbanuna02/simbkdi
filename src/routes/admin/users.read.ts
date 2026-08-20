@@ -12,7 +12,17 @@ export const adminUsersReadRouter = new Elysia({ tags: ['Admin — Users'] })
       const guard = guardSuperAdmin(authUser)
       if (guard) return guard
       const users = await prisma.user.findMany({
-        select: { id: true, name: true, email: true, role: true, blocked: true, createdAt: true, image: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          isSuperAdmin: true,
+          jabatanId: true,
+          jabatan: { select: { nama: true } },
+          blocked: true,
+          createdAt: true,
+          image: true,
+        },
         orderBy: { createdAt: 'asc' },
         take: 500,
       })
@@ -21,7 +31,7 @@ export const adminUsersReadRouter = new Elysia({ tags: ['Admin — Users'] })
     {
       detail: {
         summary: 'List all users',
-        description: 'Returns all users with role, blocked status, and createdAt. Requires SUPER_ADMIN.',
+        description: 'Returns all users with jabatan, blocked status, and createdAt. Requires SUPER_ADMIN.',
         security: [{ cookieAuth: [] }],
         responses: {
           200: { description: 'User list' },

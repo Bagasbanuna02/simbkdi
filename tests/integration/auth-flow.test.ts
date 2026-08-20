@@ -1,11 +1,14 @@
 import { test, expect, describe, beforeAll, afterAll } from 'bun:test'
-import { createTestApp, seedTestUser, cleanupTestData, prisma } from '../helpers'
+import { createTestApp, seedTestUser, createTestSession, cleanupTestData, prisma } from '../helpers'
 
 const app = createTestApp()
 
+let userId: string
+
 beforeAll(async () => {
   await cleanupTestData()
-  await seedTestUser('flow@example.com', 'flow123', 'Flow User')
+  const user = await seedTestUser('flow@example.com', 'Flow User')
+  userId = user.id
 })
 
 afterAll(async () => {
@@ -13,26 +16,14 @@ afterAll(async () => {
   await prisma.$disconnect()
 })
 
-describe('Full auth flow: sign-in → session → sign-out → session', () => {
+describe('Full auth flow: session → sign-out → session', () => {
   test('complete auth lifecycle', async () => {
-    // 1. Sign In
-    const signInRes = await app.handle(new Request('http://localhost/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'flow@example.com', password: 'flow123' }),
-    }))
-    expect(signInRes.status).toBe(200)
+    // Auth is Google OAuth only — there is no email/password sign-in endpoint to
+    // drive this test through. Simulate the post-OAuth state the real flow would
+    // produce (a signed session cookie) and exercise session check → sign-out.
+    const token = await createTestSession(userId)
 
-    const signInBody = await signInRes.json()
-    expect(signInBody.user.email).toBe('flow@example.com')
-
-    // Extract Better Auth session cookie
-    const setCookie = signInRes.headers.get('set-cookie') ?? ''
-    const tokenMatch = setCookie.match(/better-auth\.session_token=([^;]+)/)
-    const token = tokenMatch?.[1]
-    expect(token).toBeDefined()
-
-    // 2. Check session — should be valid
+    // 1. Check session — should be valid
     const sessionRes = await app.handle(new Request('http://localhost/api/auth/get-session', {
       headers: { cookie: `better-auth.session_token=${token}` },
     }))
@@ -41,14 +32,14 @@ describe('Full auth flow: sign-in → session → sign-out → session', () => {
     expect(sessionBody.user).toBeDefined()
     expect(sessionBody.user.email).toBe('flow@example.com')
 
-    // 3. Sign Out
+    // 2. Sign Out
     const signOutRes = await app.handle(new Request('http://localhost/api/auth/sign-out', {
       method: 'POST',
       headers: { cookie: `better-auth.session_token=${token}` },
     }))
     expect(signOutRes.status).toBe(200)
 
-    // 4. Check session again — should be null
+    // 3. Check session again — should be null
     const afterSignOutRes = await app.handle(new Request('http://localhost/api/auth/get-session', {
       headers: { cookie: `better-auth.session_token=${token}` },
     }))

@@ -2,75 +2,43 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { authClient } from '@/lib/auth-client'
 
-export type Role = 'USER' | 'QC' | 'ADMIN' | 'SUPER_ADMIN'
-
 export interface User {
   id: string
   name: string
   email: string
-  role: Role
+  isSuperAdmin: boolean
+  jabatanId: string | null
   blocked: boolean
   image?: string | null
 }
 
-export function getDefaultRoute(role: Role): string {
-  switch (role) {
-    case 'SUPER_ADMIN':
-      return '/dev'
-    case 'ADMIN':
-      return '/dashboard'
-    case 'QC':
-      return '/dashboard'
-    default:
-      return '/profile'
-  }
+export function getDefaultRoute(user: { isSuperAdmin: boolean; jabatanId: string | null }): string {
+  if (user.isSuperAdmin) return '/dev'
+  if (user.jabatanId) return '/dashboard'
+  return '/profile'
 }
 
 export function useSession() {
   const session = authClient.useSession()
-  const user = session.data?.user
+  const sessionUser = session.data?.user
 
   return {
-    data: user
+    data: sessionUser
       ? {
           user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: (user.role ?? 'USER') as Role,
-            blocked: user.blocked ?? false,
-            image: user.image ?? null,
+            id: sessionUser.id,
+            name: sessionUser.name,
+            email: sessionUser.email,
+            isSuperAdmin: sessionUser.isSuperAdmin ?? false,
+            jabatanId: sessionUser.jabatanId ?? null,
+            blocked: sessionUser.blocked ?? false,
+            image: sessionUser.image ?? null,
           } satisfies User,
         }
       : null,
     isLoading: session.isPending,
     error: session.error,
   }
-}
-
-export function useLogin() {
-  const navigate = useNavigate()
-
-  return useMutation({
-    mutationFn: async (data: { email: string; password: string }) => {
-      const result = await authClient.signIn.email({
-        email: data.email,
-        password: data.password,
-      })
-
-      if (result.error) {
-        throw new Error(result.error.message ?? 'Login gagal')
-      }
-
-      const user = result.data?.user
-      if (user) {
-        const role = (user.role ?? 'USER') as Role
-        navigate({ to: getDefaultRoute(role) })
-      }
-
-      return result
-    },
-  })
 }
 
 export function useLogout() {

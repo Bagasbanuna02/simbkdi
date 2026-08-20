@@ -6,8 +6,9 @@ All routes guarded by `guardSuperAdmin(authUser)` in `src/app.ts`.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/admin/users` | List all users (role, blocked, createdAt) |
-| PUT | `/api/admin/users/:id/role` | Change role to USER/QC/ADMIN (not self, not SUPER_ADMIN) |
+| GET | `/api/admin/users` | List all users (isSuperAdmin, jabatan, blocked, createdAt) |
+| PUT | `/api/admin/users/:id/jabatan` | Assign/unassign a Jabatan (body `{ jabatanId: string \| null }`, not SUPER_ADMIN) |
+| GET | `/api/admin/jabatan` | Minimal read-only Jabatan list (id, nama, isKetuaUmum) for the assign picker |
 | PUT | `/api/admin/users/:id/block` | Block/unblock (deletes sessions + Redis keys on block) |
 | GET | `/api/admin/presence` | Online user IDs |
 | GET | `/api/admin/logs/app` | App logs from Redis (filter: level, limit, afterId) |
@@ -21,24 +22,8 @@ All routes guarded by `guardSuperAdmin(authUser)` in `src/app.ts`.
 | GET | `/api/admin/test-coverage` | Source ↔ test file mapping with coverage status |
 | GET | `/api/admin/dependencies` | NPM packages with versions and importing files |
 | GET | `/api/admin/migrations` | Prisma migration timeline with SQL preview |
-| GET | `/api/admin/sessions` | Active sessions with online status and role breakdown |
+| GET | `/api/admin/sessions` | Active sessions with online status and jabatan breakdown |
 | GET | `/api/admin/file-health` | Scan project files vs limits in `docs/FILE-HEALTH.md` — status ok/warn/critical/exempt, worst offenders |
-
-## Tickets API (QC/ADMIN/SUPER_ADMIN)
-
-Status machine: `OPEN → IN_PROGRESS → READY_FOR_QC → CLOSED`, with `REOPENED` branch.
-`getAllowedStatusTransitions(current, role)` in `src/app.ts` enforces valid moves.
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/tickets` | List tickets (filter: status, priority, assigneeId, mine=1) |
-| POST | `/api/tickets` | Create ticket |
-| GET | `/api/tickets/:id` | Detail with comments + evidence |
-| PATCH | `/api/tickets/:id` | Update status/priority/assignee (role-gated transitions) |
-| POST | `/api/tickets/:id/comments` | Add comment |
-| POST | `/api/tickets/:id/evidence` | Attach evidence (url + kind) |
-
-Frontend component: `src/frontend/components/TicketsPanel.tsx` — shared between `/dev` and `/dashboard`.
 
 ## Utility
 

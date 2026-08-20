@@ -9,55 +9,63 @@ export const adminUsersWriteRouter = new Elysia({ tags: ['Admin — Users'] })
   .use(betterAuthPlugin)
 
   .put(
-    '/api/admin/users/:id/role',
+    '/api/admin/users/:id/jabatan',
     async ({ request, params, set, authUser, body }) => {
       const guard = guardSuperAdmin(authUser)
       if (guard) return guard
       const ip = getIp(request)
-      if (authUser!.id === params.id) {
-        set.status = 400
-        return { error: 'Tidak bisa mengubah role sendiri' }
-      }
-      const { role } = body
-      if (!['USER', 'QC', 'ADMIN'].includes(role)) {
-        set.status = 400
-        return { error: 'Role tidak valid (USER, QC, atau ADMIN)' }
-      }
-      const target = await prisma.user.findUnique({ where: { id: params.id }, select: { email: true, role: true } })
+      const { jabatanId } = body
+      const target = await prisma.user.findUnique({
+        where: { id: params.id },
+        select: { email: true, jabatanId: true, isSuperAdmin: true },
+      })
       if (!target) {
         set.status = 404
         return { error: 'User not found' }
       }
-      if (target.role === 'SUPER_ADMIN') {
+      if (target.isSuperAdmin) {
         set.status = 400
-        return { error: 'Tidak bisa mengubah role SUPER_ADMIN' }
+        return { error: 'Tidak bisa mengubah jabatan SUPER_ADMIN' }
+      }
+      if (jabatanId) {
+        const jabatan = await prisma.jabatan.findUnique({ where: { id: jabatanId }, select: { id: true } })
+        if (!jabatan) {
+          set.status = 400
+          return { error: 'Jabatan tidak ditemukan' }
+        }
       }
       const user = await prisma.user.update({
         where: { id: params.id },
-        data: { role: role as 'USER' | 'QC' | 'ADMIN' },
-        select: { id: true, name: true, email: true, role: true, blocked: true, createdAt: true },
+        data: { jabatanId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          isSuperAdmin: true,
+          jabatanId: true,
+          blocked: true,
+          createdAt: true,
+        },
       })
-      audit(params.id, 'ROLE_CHANGED', `${target?.role} → ${role} by ${authUser!.id}`, ip)
-      appLog('info', `Role changed: ${user.email} ${target?.role} → ${role}`)
+      audit(params.id, 'JABATAN_ASSIGNED', { before: target.jabatanId, after: jabatanId, by: authUser!.id }, ip)
+      appLog('info', `Jabatan assigned: ${user.email} ${target.jabatanId ?? '(none)'} → ${jabatanId ?? '(none)'}`)
       return { user }
     },
     {
       detail: {
-        summary: 'Change user role',
-        description: "Change role to USER, QC, or ADMIN. Cannot change own role or SUPER_ADMIN's role.",
+        summary: 'Assign or unassign a user Jabatan',
+        description: 'Set jabatanId to a Jabatan id, or null to unassign. Cannot change a SUPER_ADMIN.',
         security: [{ cookieAuth: [] }],
         responses: {
-          200: { description: 'User with updated role' },
-          400: { description: 'Invalid role / self-change / cannot demote SUPER_ADMIN' },
+          200: { description: 'User with updated jabatan' },
+          400: { description: 'Invalid jabatan / cannot change SUPER_ADMIN' },
           401: { description: 'Unauthenticated' },
           403: { description: 'Forbidden — requires SUPER_ADMIN' },
         },
       },
       params: t.Object({ id: t.String({ description: 'User ID' }) }),
       body: t.Object({
-        role: t.Union([t.Literal('USER'), t.Literal('QC'), t.Literal('ADMIN')], {
-          description: 'New role to assign',
-        }),
+        jabatanId: t.Union([t.String(), t.Null()], { description: 'Jabatan id to assign, or null to unassign' }),
       }),
     },
   )
@@ -87,7 +95,15 @@ export const adminUsersWriteRouter = new Elysia({ tags: ['Admin — Users'] })
         prisma.user.update({
           where: { id: params.id },
           data: { blocked },
-          select: { id: true, name: true, email: true, role: true, blocked: true, createdAt: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            isSuperAdmin: true,
+            jabatanId: true,
+            blocked: true,
+            createdAt: true,
+          },
         }),
         ...(blocked ? [prisma.session.deleteMany({ where: { userId: params.id } })] : []),
       ])
@@ -97,7 +113,7 @@ export const adminUsersWriteRouter = new Elysia({ tags: ['Admin — Users'] })
         })
       }
       const action = blocked ? 'BLOCKED' : 'UNBLOCKED'
-      audit(params.id, action, `by ${authUser!.id}`, ip)
+      audit(params.id, action, { by: authUser!.id }, ip)
       appLog('info', `User ${action.toLowerCase()}: ${user.email}`)
       return { user }
     },

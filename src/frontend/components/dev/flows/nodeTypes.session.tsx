@@ -8,25 +8,31 @@ export function SessionUserNode({
   data: {
     userName: string
     userEmail: string
-    userRole: string
+    userIsSuperAdmin: boolean
+    userJabatan: string | null
     userBlocked: boolean
     isOnline: boolean
     sessionCount: number
     isExpired: boolean
   }
 }) {
-  const roleColor = data.userRole === 'SUPER_ADMIN' ? 'red' : data.userRole === 'ADMIN' ? 'orange' : 'blue'
+  const jabatanColor = data.userIsSuperAdmin ? 'red' : data.userJabatan ? 'violet' : 'blue'
+  const jabatanLabel = data.userIsSuperAdmin ? 'Super Admin' : (data.userJabatan ?? 'Belum ada jabatan')
   return (
     <div
       style={{
         padding: 8,
         borderRadius: 8,
-        border: `2px solid var(--mantine-color-${data.userBlocked ? 'red' : roleColor}-6)`,
+        border: `2px solid var(--mantine-color-${data.userBlocked ? 'red' : jabatanColor}-6)`,
         background: 'var(--mantine-color-body)',
         minWidth: 180,
       }}
     >
-      <Handle type="source" position={Position.Right} style={{ background: `var(--mantine-color-${roleColor}-6)` }} />
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{ background: `var(--mantine-color-${jabatanColor}-6)` }}
+      />
       <Group gap={6} mb={4}>
         <div
           style={{
@@ -44,8 +50,8 @@ export function SessionUserNode({
         {data.userEmail}
       </Text>
       <Group gap={4} mt={4}>
-        <Badge size="xs" color={roleColor} variant="filled">
-          {data.userRole}
+        <Badge size="xs" color={jabatanColor} variant="filled">
+          {jabatanLabel}
         </Badge>
         {data.userBlocked && (
           <Badge size="xs" color="red" variant="filled">

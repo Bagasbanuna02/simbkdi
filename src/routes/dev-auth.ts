@@ -37,7 +37,7 @@ export const devAuthRouter = new Elysia().get(
     const sessionPayload = JSON.stringify({ ...sessionRecord, user })
     await redis.set(`ba:kv:${token}`, sessionPayload, 'EX', 7 * 24 * 60 * 60)
 
-    appLog('info', `Dev-auth login: ${user.email} (${user.role})`, getIp(request))
+    appLog('info', `Dev-auth login: ${user.email} (superAdmin=${user.isSuperAdmin})`, getIp(request))
 
     // Sign token — Better Auth verifies HMAC-SHA256 signature before accepting cookie
     const key = await crypto.subtle.importKey(
@@ -59,14 +59,22 @@ export const devAuthRouter = new Elysia().get(
       return
     }
     set.headers['set-cookie'] = cookieHeader
-    return { user: { id: user.id, name: user.name, email: user.email, role: user.role } }
+    return {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        isSuperAdmin: user.isSuperAdmin,
+        jabatanId: user.jabatanId,
+      },
+    }
   },
   {
     detail: {
       tags: ['Auth'],
       summary: 'Dev login (development only)',
       description:
-        '**Development only.** Returns 404 in production. Creates a session for any user by email without a password check. Useful for testing different roles.',
+        '**Development only.** Returns 404 in production. Creates a session for any user by email without a password check. Useful for testing different jabatan.',
       responses: {
         200: { description: 'Session created and cookie set' },
         302: { description: 'Redirect to ?redirect= param with cookie set' },

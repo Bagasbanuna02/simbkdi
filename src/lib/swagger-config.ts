@@ -7,13 +7,12 @@ export const swaggerPlugin = swagger({
     info: {
       title: 'Bun Base Template API',
       version: pkg.version,
-      description: `Full-stack Bun + Elysia + Better Auth API.\n\n**Auth:** All protected endpoints require a valid session cookie (\`better-auth.session_token\`).\n\n**Roles:** \`USER\` → \`QC\` → \`ADMIN\` → \`SUPER_ADMIN\``,
+      description: `Full-stack Bun + Elysia + Better Auth API.\n\n**Auth:** All protected endpoints require a valid session cookie (\`better-auth.session_token\`).\n\n**Access:** \`isSuperAdmin\` (full access) or a dynamic \`Jabatan\` with granted permission keys.`,
       contact: { name: 'API Docs', url: '/api/docs' },
     },
     tags: [
       { name: 'Utility', description: 'Health check, version, and example routes' },
       { name: 'Auth', description: 'Better Auth — sign in, sign out, session, Google OAuth' },
-      { name: 'Tickets', description: 'Ticket management — requires QC, ADMIN, or SUPER_ADMIN' },
       { name: 'Admin — Users', description: 'User management — requires SUPER_ADMIN' },
       { name: 'Admin — Logs', description: 'App and audit logs — requires SUPER_ADMIN' },
       {

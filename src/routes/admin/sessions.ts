@@ -14,7 +14,19 @@ export const adminSessionsRouter = new Elysia({ tags: ['Admin — Info'] })
       if (guard) return guard
       const onlineIds = new Set(getOnlineUserIds())
       const sessions = await prisma.session.findMany({
-        include: { user: { select: { id: true, name: true, email: true, role: true, blocked: true } } },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              isSuperAdmin: true,
+              jabatanId: true,
+              jabatan: { select: { nama: true } },
+              blocked: true,
+            },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         take: 200,
       })
@@ -25,7 +37,8 @@ export const adminSessionsRouter = new Elysia({ tags: ['Admin — Info'] })
         userId: s.user.id,
         userName: s.user.name,
         userEmail: s.user.email,
-        userRole: s.user.role,
+        userIsSuperAdmin: s.user.isSuperAdmin,
+        userJabatan: s.user.jabatan?.nama ?? null,
         userBlocked: s.user.blocked,
         isOnline: onlineIds.has(s.user.id),
         createdAt: s.createdAt.toISOString(),
@@ -33,13 +46,14 @@ export const adminSessionsRouter = new Elysia({ tags: ['Admin — Info'] })
         isExpired: s.expiresAt < now,
       }))
 
-      const byRole: Record<string, number> = {}
+      const byJabatan: Record<string, number> = {}
       const uniqueUsers = new Set<string>()
       let active = 0,
         expired = 0
       for (const s of result) {
         uniqueUsers.add(s.userId)
-        byRole[s.userRole] = (byRole[s.userRole] || 0) + 1
+        const key = s.userIsSuperAdmin ? 'SUPER_ADMIN' : (s.userJabatan ?? 'Belum ada jabatan')
+        byJabatan[key] = (byJabatan[key] || 0) + 1
         if (s.isExpired) expired++
         else active++
       }
@@ -51,7 +65,7 @@ export const adminSessionsRouter = new Elysia({ tags: ['Admin — Info'] })
           activeSessions: active,
           expiredSessions: expired,
           onlineUsers: onlineIds.size,
-          byRole,
+          byJabatan,
         },
       }
     },
@@ -59,7 +73,7 @@ export const adminSessionsRouter = new Elysia({ tags: ['Admin — Info'] })
       detail: {
         summary: 'Active sessions',
         description:
-          'Lists all sessions (max 200, newest first) with online status and expiry. Includes role breakdown.',
+          'Lists all sessions (max 200, newest first) with online status and expiry. Includes jabatan breakdown.',
         security: [{ cookieAuth: [] }],
         responses: {
           200: { description: 'Sessions with summary' },

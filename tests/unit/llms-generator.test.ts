@@ -74,6 +74,6 @@ describe('buildLlmsTxt (real project sources)', () => {
 
   test('includes real models from prisma schema', () => {
     expect(out).toContain('**User**')
-    expect(out).toContain('**Ticket**')
+    expect(out).toContain('**Jabatan**')
   })
 })

@@ -23,7 +23,7 @@ export function OverviewPanel() {
   const counts = {
     'Total Users': users.length,
     Online: onlineUserIds.length,
-    Admin: users.filter((u) => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN').length,
+    Admin: users.filter((u) => u.isSuperAdmin || u.jabatanId != null).length,
     Blocked: users.filter((u) => u.blocked).length,
   }
 

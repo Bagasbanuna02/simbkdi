@@ -7,46 +7,78 @@ datasource db {
   provider = "postgresql"
 }
 
-enum Role {
-  USER
-  QC
-  ADMIN
-  SUPER_ADMIN
+enum RegistrationStatus {
+  PENDING
+  ACTIVE
+  REJECTED
 }
 
-enum TicketStatus {
-  OPEN
-  IN_PROGRESS
-  READY_FOR_QC
-  REOPENED
-  CLOSED
+enum Gender {
+  LAKI_LAKI
+  PEREMPUAN
 }
 
-enum TicketPriority {
-  LOW
-  MEDIUM
-  HIGH
-  CRITICAL
+enum StatusKK {
+  KEPALA_KELUARGA
+  ANGGOTA_KELUARGA
+}
+
+enum KasTipe {
+  PEMASUKAN
+  PENGELUARAN
+}
+
+enum ReguStatus {
+  AKTIF
+  NONAKTIF
+}
+
+enum PengajianTipe {
+  RUTIN
+  INSIDENTAL
+}
+
+enum PengajianFrekuensi {
+  MINGGUAN
+  DUA_MINGGUAN
+  BULANAN
 }
 
 model User {
-  id            String   @id @default(uuid())
+  id            String             @id @default(uuid())
   name          String
-  email         String   @unique
-  emailVerified Boolean  @default(false)
+  email         String             @unique
+  emailVerified Boolean            @default(false)
   image         String?
-  password      String?
-  role          Role     @default(USER)
-  blocked       Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isSuperAdmin  Boolean            @default(false)
+  jabatanId     String?
+  status        RegistrationStatus @default(PENDING)
+  blocked       Boolean            @default(false)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
-  sessions      Session[]
-  accounts      Account[]
-  auditLogs     AuditLog[]
-  reported      Ticket[]        @relation("TicketReporter")
-  assigned      Ticket[]        @relation("TicketAssignee")
-  comments      TicketComment[]
+  nik               String?   @unique
+  tempatLahir       String?
+  tglLahir          DateTime?
+  jenisKelamin      Gender?
+  noHp              String?
+  alamat            String?
+  rtRw              String?
+  kelurahan         String?
+  kecamatan         String?
+  kota              String?
+  provinsi          String?
+  statusKK          StatusKK?
+  kepalaKeluargaRef String?
+
+  jabatan          Jabatan?           @relation(fields: [jabatanId], references: [id])
+  sessions         Session[]
+  accounts         Account[]
+  auditLogs        AuditLog[]
+  kasDicatat       Kas[]              @relation("KasDicatatOleh")
+  reguKetua        Regu[]             @relation("ReguKetua")
+  reguMemberships  ReguMember[]
+  pengajianPeserta PengajianPeserta[]
 
   @@map("user")
 }
@@ -78,7 +110,6 @@ model Account {
   accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
   scope                 String?
-  password              String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -104,7 +135,7 @@ model AuditLog {
   id        String   @id @default(uuid())
   userId    String?
   action    String
-  detail    String?
+  metadata  Json?
   ip        String?
   createdAt DateTime @default(now())
 
@@ -116,57 +147,141 @@ model AuditLog {
   @@map("audit_log")
 }
 
-model Ticket {
-  id          String         @id @default(uuid())
-  title       String
-  description String
-  status      TicketStatus   @default(OPEN)
-  priority    TicketPriority @default(MEDIUM)
-  route       String?
-  reporterId  String
-  assigneeId  String?
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  closedAt    DateTime?
-  deletedAt   DateTime?
+model Jabatan {
+  id          String   @id @default(uuid())
+  nama        String   @unique
+  isKetuaUmum Boolean  @default(false)
+  permissions String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  reporter User             @relation("TicketReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  assignee User?            @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  comments TicketComment[]
-  evidence TicketEvidence[]
+  users User[]
 
-  @@index([status])
-  @@index([reporterId])
-  @@index([assigneeId])
-  @@index([createdAt])
-  @@map("ticket")
+  @@map("jabatan")
 }
 
-model TicketComment {
-  id        String   @id @default(uuid())
-  ticketId  String
-  authorId  String?
-  authorTag String
-  body      String
-  createdAt DateTime @default(now())
+model MusholaConfig {
+  id        Int      @id @default(1)
+  nama      String
+  alamat    String
+  kelurahan String?
+  kecamatan String?
+  kota      String?
+  provinsi  String?
+  telepon   String?
+  updatedAt DateTime @updatedAt
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
-
-  @@index([ticketId])
-  @@map("ticket_comment")
+  @@map("musholla_config")
 }
 
-model TicketEvidence {
+model KasKategori {
   id        String   @id @default(uuid())
-  ticketId  String
-  kind      String
-  url       String
-  note      String?
+  nama      String
+  tipe      KasTipe
+  aktif     Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  kasEntries Kas[]
 
-  @@index([ticketId])
-  @@map("ticket_evidence")
+  @@unique([nama, tipe])
+  @@map("kas_kategori")
+}
+
+model Kas {
+  id            String   @id @default(uuid())
+  tanggal       DateTime
+  tipe          KasTipe
+  kategoriId    String
+  nominal       Int
+  keterangan    String
+  buktiUrl      String?
+  dicatatOlehId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  kategori    KasKategori @relation(fields: [kategoriId], references: [id])
+  dicatatOleh User        @relation("KasDicatatOleh", fields: [dicatatOlehId], references: [id])
+
+  @@index([tanggal])
+  @@index([tipe])
+  @@map("kas")
+}
+
+model Regu {
+  id        String     @id @default(uuid())
+  nama      String
+  ketuaId   String
+  status    ReguStatus @default(AKTIF)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  ketua   User            @relation("ReguKetua", fields: [ketuaId], references: [id])
+  anggota ReguMember[]
+  piket   PiketSchedule[]
+
+  @@map("regu")
+}
+
+model ReguMember {
+  id       String   @id @default(uuid())
+  reguId   String
+  userId   String
+  joinedAt DateTime @default(now())
+
+  regu Regu @relation(fields: [reguId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reguId, userId])
+  @@map("regu_member")
+}
+
+model PiketSchedule {
+  id          String   @id @default(uuid())
+  reguId      String
+  tanggal     DateTime
+  jumlahHadir Int?
+  catatan     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  regu Regu @relation(fields: [reguId], references: [id], onDelete: Cascade)
+
+  @@index([tanggal])
+  @@map("piket_schedule")
+}
+
+model Pengajian {
+  id           String              @id @default(uuid())
+  nama         String
+  tipe         PengajianTipe
+  frekuensi    PengajianFrekuensi?
+  hari         String?
+  tanggalMulai DateTime
+  waktuMulai   String
+  waktuSelesai String
+  ustadz       String
+  lokasi       String
+  deskripsi    String?
+  kapasitas    Int?
+  posterUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  peserta PengajianPeserta[]
+
+  @@index([tanggalMulai])
+  @@map("pengajian")
+}
+
+model PengajianPeserta {
+  id          String   @id @default(uuid())
+  pengajianId String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  pengajian Pengajian @relation(fields: [pengajianId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pengajianId, userId])
+  @@map("pengajian_peserta")
 }

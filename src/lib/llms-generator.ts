@@ -33,7 +33,7 @@ const DOC_SUMMARIES: Record<string, string> = {
   'CLAUDE.md': 'Project overview, runtime/tooling commands, folder structure',
   'README.md': 'Human-facing setup and tech stack',
   'docs/API.md': 'All HTTP route definitions and contracts',
-  'docs/AUTH.md': 'Auth flow, roles, sessions, ticket status machine',
+  'docs/AUTH.md': 'Auth flow, Jabatan-based permissions, sessions',
   'docs/DATABASE.md': 'Prisma schema, Redis namespaces, audit logs',
   'docs/FRONTEND.md': 'React routes, hooks, components, UI conventions',
   'docs/FILE-HEALTH.md': 'File size limits and split rules',

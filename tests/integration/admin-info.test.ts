@@ -8,8 +8,8 @@ let nonAdminCookie: string
 
 beforeAll(async () => {
   await cleanupTestData()
-  const sa = await seedTestUser('sa@info.test', 'pass123', 'SA', 'SUPER_ADMIN')
-  const usr = await seedTestUser('usr@info.test', 'pass123', 'User', 'USER')
+  const sa = await seedTestUser('sa@info.test', 'SA', { isSuperAdmin: true })
+  const usr = await seedTestUser('usr@info.test', 'User')
   superAdminCookie = `better-auth.session_token=${await createTestSession(sa.id)}`
   nonAdminCookie = `better-auth.session_token=${await createTestSession(usr.id)}`
 })
@@ -52,7 +52,7 @@ describe('GET /api/admin/schema', () => {
     const modelNames = body.schema.models.map((m: any) => m.name)
     expect(modelNames).toContain('User')
     expect(modelNames).toContain('Session')
-    expect(modelNames).toContain('Ticket')
+    expect(modelNames).toContain('Jabatan')
   })
 })
 
@@ -120,7 +120,7 @@ describe('GET /api/admin/sessions', () => {
       expect(s.id).toBeDefined()
       expect(s.userId).toBeDefined()
       expect(s.userEmail).toBeDefined()
-      expect(s.userRole).toBeDefined()
+      expect(typeof s.userIsSuperAdmin).toBe('boolean')
       expect(typeof s.isExpired).toBe('boolean')
       expect(typeof s.isOnline).toBe('boolean')
     }

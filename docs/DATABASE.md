@@ -1,6 +1,6 @@
 # Database & Storage
 
-## PostgreSQL (Prisma v6)
+## PostgreSQL (Prisma v7)
 
 Client generated to `./generated/prisma` (gitignored). Import via `src/lib/db.ts`:
 ```ts
@@ -33,30 +33,54 @@ surface. Template: `.env.test.example`.
 
 Setup once:
 ```bash
-createdb base-template-test
+createdb simbkdi-test
 cp .env.test.example .env.test          # then edit the URL
-DATABASE_URL="postgresql://.../base-template-test" bun run db:migrate
+DATABASE_URL="postgresql://.../simbkdi-test" bun run db:migrate
 ```
 
 ### Schema (`prisma/schema.prisma`)
 
+Auth / core:
+
 | Model | Key Fields |
 |-------|-----------|
-| `User` | id, name, email, password?, role, blocked, emailVerified, image, timestamps |
+| `User` | id, name, email, isSuperAdmin, jabatanId?, status (RegistrationStatus), blocked, emailVerified, image, + Jamaah profile fields (nik?, tempatLahir?, tglLahir?, jenisKelamin?, noHp?, alamat?, rtRw?, kelurahan?, kecamatan?, kota?, provinsi?, statusKK?, kepalaKeluargaRef?), timestamps |
 | `Session` | id, token (unique), userId, expiresAt, ipAddress, userAgent, timestamps |
-| `Account` | id, accountId, providerId, userId, password? — Better Auth credential storage |
+| `Account` | id, accountId, providerId, userId, accessToken?, refreshToken?, idToken?, scope? — Better Auth OAuth credential storage |
 | `Verification` | id, identifier, value, expiresAt — Better Auth email verification |
-| `AuditLog` | id, userId?, action, detail?, ip?, createdAt |
-| `Ticket` | id, title, description, status, priority, route?, reporterId, assigneeId?, timestamps, closedAt? |
-| `TicketComment` | id, ticketId, authorId?, authorTag, body, createdAt |
-| `TicketEvidence` | id, ticketId, kind, url, note?, createdAt |
+| `AuditLog` | id, userId?, action, metadata (Json?), ip?, createdAt |
+| `Jabatan` | id, nama (unique), isKetuaUmum, permissions (String[]), timestamps |
 
-Enums: `Role` = `USER | QC | ADMIN | SUPER_ADMIN`; `TicketStatus` = `OPEN | IN_PROGRESS | READY_FOR_QC | REOPENED | CLOSED`; `TicketPriority` = `LOW | MEDIUM | HIGH | CRITICAL`
+Musholla / Kas / RKP domain (schema only — no API/UI built yet, see `docs-local/schema-design.md`):
+
+| Model | Key Fields |
+|-------|-----------|
+| `MusholaConfig` | id (always 1), nama, alamat, kelurahan?, kecamatan?, kota?, provinsi?, telepon?, updatedAt |
+| `KasKategori` | id, nama, tipe (KasTipe), aktif, createdAt — unique on (nama, tipe) |
+| `Kas` | id, tanggal, tipe (KasTipe), kategoriId, nominal, keterangan, buktiUrl?, dicatatOlehId, timestamps |
+| `Regu` | id, nama, ketuaId, status (ReguStatus), timestamps |
+| `ReguMember` | id, reguId, userId, joinedAt — unique on (reguId, userId) |
+| `PiketSchedule` | id, reguId, tanggal, jumlahHadir?, catatan?, timestamps |
+| `Pengajian` | id, nama, tipe (PengajianTipe), frekuensi? (PengajianFrekuensi), hari?, tanggalMulai, waktuMulai, waktuSelesai, ustadz, lokasi, deskripsi?, kapasitas?, posterUrl?, timestamps |
+| `PengajianPeserta` | id, pengajianId, userId, createdAt — unique on (pengajianId, userId) |
+
+Enums: `RegistrationStatus` = `PENDING \| ACTIVE \| REJECTED`; `Gender` = `LAKI_LAKI \| PEREMPUAN`;
+`StatusKK` = `KEPALA_KELUARGA \| ANGGOTA_KELUARGA`; `KasTipe` = `PEMASUKAN \| PENGELUARAN`;
+`ReguStatus` = `AKTIF \| NONAKTIF`; `PengajianTipe` = `RUTIN \| INSIDENTAL`;
+`PengajianFrekuensi` = `MINGGUAN \| DUA_MINGGUAN \| BULANAN`.
+
+`User.status` (`RegistrationStatus`) models the future member-registration approval flow — not yet wired
+into auth guards or any route; today every user behaves the same regardless of `status`.
 
 ### Seed (`prisma/seed.ts`)
 
-Uses scrypt (`node:crypto`) — same format as Better Auth (`salt:hex`). Stores password in `Account` table (not `User.password`).
-Demo users: `superadmin@example.com / superadmin123`, `admin@example.com / admin123`, `user@example.com / user123`
+Google-OAuth-only — no password hashing. Upserts 3 demo users by email (`isSuperAdmin` set directly, no
+`Account` credential row needed since sign-in is via Google):
+`superadmin@example.com` (isSuperAdmin), `admin@example.com`, `user@example.com`.
+Also promotes any email listed in `SUPER_ADMIN_EMAIL` to `isSuperAdmin` if already present.
+Seeds 12 `KasKategori` rows (7 PEMASUKAN, 5 PENGELUARAN) and one `MusholaConfig` row (`id=1`,
+placeholder alamat). Does **not** seed `Jabatan` — the first Jabatan (Ketua Umum) is created manually by
+a SUPER_ADMIN via the admin panel.
 
 ## Redis
 
@@ -86,6 +110,7 @@ Logs API requests via `onAfterResponse` hook (skips `/api/auth/*`). Auto-rotates
 
 ## Audit Logs (DB)
 
-Persistent user activity trail in `AuditLog` table.
-Actions: `LOGIN`, `LOGOUT`, `LOGIN_FAILED`, `LOGIN_BLOCKED`, `ROLE_CHANGED`, `BLOCKED`, `UNBLOCKED`, `TICKET_CREATED`, `TICKET_UPDATED`
-Auto-cleanup: records older than `AUDIT_LOG_RETENTION_DAYS` (default 90) — runs on startup + every 24h.
+Persistent user activity trail in `AuditLog` table (`metadata` is a free-form `Json?` field, not a plain
+string). Actions currently recorded: `JABATAN_ASSIGNED`, `BLOCKED`, `UNBLOCKED`
+(`src/routes/admin/users.write.ts`). Auto-cleanup: records older than `AUDIT_LOG_RETENTION_DAYS`
+(default 90) — runs on startup + every 24h.

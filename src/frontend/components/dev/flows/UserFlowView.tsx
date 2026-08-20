@@ -36,12 +36,12 @@ function UserFlowViewInner() {
     flow.setNodes([
       n('visit', 300, 0, 'User visits app', { color: 'gray' }),
       n('landing', 300, 80, '/ Landing Page', { color: 'cyan', description: 'Public' }),
-      n('login', 300, 170, '/login', { color: 'cyan', description: 'Email + Google OAuth' }),
+      n('login', 300, 170, '/login', { color: 'cyan', description: 'Google OAuth' }),
       n('auth-check', 300, 270, 'Authenticated?', { color: 'yellow', type: 'decision' }),
       n('blocked-check', 300, 370, 'Blocked?', { color: 'orange', type: 'decision' }),
-      n('role-check', 300, 470, 'Role Check', { color: 'red', type: 'decision' }),
+      n('role-check', 300, 470, 'Jabatan Check', { color: 'red', type: 'decision' }),
       n('dev', 100, 580, '/dev', { color: 'red', description: 'SUPER_ADMIN' }),
-      n('dashboard', 300, 580, '/dashboard', { color: 'orange', description: 'ADMIN+' }),
+      n('dashboard', 300, 580, '/dashboard', { color: 'orange', description: 'Punya jabatan' }),
       n('profile', 500, 580, '/profile', { color: 'blue', description: 'All users' }),
       n('blocked', 550, 370, '/blocked', { color: 'red', description: 'Logout only' }),
       n('logout', 550, 270, 'POST /api/auth/logout', { color: 'gray' }),
@@ -55,8 +55,8 @@ function UserFlowViewInner() {
       e('blocked-check', 'blocked', 'yes → blocked', 'red', 'right'),
       e('blocked-check', 'role-check', 'no'),
       e('role-check', 'dev', 'SUPER_ADMIN', 'red', 'left'),
-      e('role-check', 'dashboard', 'ADMIN', 'orange'),
-      e('role-check', 'profile', 'USER', 'blue', 'right'),
+      e('role-check', 'dashboard', 'punya jabatan', 'orange'),
+      e('role-check', 'profile', 'no jabatan', 'blue', 'right'),
       e('dev', 'dashboard', 'can access', 'gray'),
       e('dashboard', 'profile', 'can access', 'gray'),
       e('blocked', 'logout', 'logout only', 'gray'),
@@ -71,10 +71,10 @@ function UserFlowViewInner() {
           SUPER_ADMIN → /dev
         </Badge>
         <Badge size="sm" color="orange" variant="light">
-          ADMIN → /dashboard
+          Punya jabatan → /dashboard
         </Badge>
         <Badge size="sm" color="blue" variant="light">
-          USER → /profile
+          No jabatan → /profile
         </Badge>
         <Badge size="sm" color="gray" variant="light">
           Blocked → /blocked

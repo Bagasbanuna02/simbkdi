@@ -60,11 +60,11 @@ export const profileRoute = createRoute({
   component: ProfilePage,
 })
 
-const roleBadgeColor: Record<string, string> = {
-  USER: 'blue',
-  QC: 'cyan',
-  ADMIN: 'violet',
-  SUPER_ADMIN: 'red',
+function jabatanBadge(user: { isSuperAdmin: boolean; jabatanId: string | null } | undefined) {
+  if (!user) return { label: 'User', color: 'blue' }
+  if (user.isSuperAdmin) return { label: 'Super Admin', color: 'red' }
+  if (user.jabatanId) return { label: 'Punya Jabatan', color: 'violet' }
+  return { label: 'Belum Ada Jabatan', color: 'blue' }
 }
 
 function ProfilePage() {
@@ -91,10 +91,10 @@ function ProfilePage() {
       onConfirm: () => logout.mutate(),
     })
 
-  const avatarColor =
-    user?.role === 'SUPER_ADMIN' ? 'red' : user?.role === 'ADMIN' ? 'violet' : user?.role === 'QC' ? 'cyan' : 'blue'
+  const badge = jabatanBadge(user)
+  const avatarColor = badge.color
 
-  const canAccessDashboard = user?.role === 'ADMIN' || user?.role === 'QC' || user?.role === 'SUPER_ADMIN'
+  const canAccessDashboard = Boolean(user?.isSuperAdmin || user?.jabatanId)
 
   const userMenuItems = (
     <>
@@ -152,13 +152,7 @@ function ProfilePage() {
                       My Account
                     </Text>
                     <Text size="xs" c="dimmed">
-                      {user?.role === 'SUPER_ADMIN'
-                        ? 'Super Admin'
-                        : user?.role === 'ADMIN'
-                          ? 'Admin'
-                          : user?.role === 'QC'
-                            ? 'QC'
-                            : 'User'}
+                      {badge.label}
                     </Text>
                   </div>
                 </Group>
@@ -210,7 +204,7 @@ function ProfilePage() {
                   mb={4}
                 />
               )}
-              {user?.role === 'SUPER_ADMIN' &&
+              {user?.isSuperAdmin &&
                 (collapsed ? (
                   <Tooltip label="Dev Console" position="right">
                     <ActionIcon
@@ -300,8 +294,8 @@ function ProfilePage() {
                     {user?.email}
                   </Text>
                 </div>
-                <Badge color={roleBadgeColor[user?.role ?? 'USER']} variant="light" size="lg">
-                  {user?.role}
+                <Badge color={badge.color} variant="light" size="lg">
+                  {badge.label}
                 </Badge>
               </Stack>
             </Paper>
@@ -318,7 +312,7 @@ function ProfilePage() {
                 {[
                   { label: 'Name', value: user?.name },
                   { label: 'Email', value: user?.email },
-                  { label: 'Role', value: user?.role },
+                  { label: 'Jabatan', value: badge.label },
                 ].map(({ label, value }) => (
                   <Group key={label} justify="space-between" wrap="nowrap" gap="xs">
                     <Text size="sm" c="dimmed" style={{ flexShrink: 0 }}>

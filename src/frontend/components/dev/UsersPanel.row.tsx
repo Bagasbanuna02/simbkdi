@@ -1,18 +1,19 @@
 import { ActionIcon, Badge, Group, Menu, Table, Text } from '@mantine/core'
-import { TbBug, TbCircleFilled, TbDots, TbLock, TbLockOpen, TbShieldCheck, TbShieldOff } from 'react-icons/tb'
+import { TbCircleFilled, TbDots, TbLock, TbLockOpen, TbUserOff } from 'react-icons/tb'
 import { UserAvatar } from '@/frontend/components/UserAvatar'
-import { type AdminUser, roleBadge } from './shared'
+import { type AdminUser, type JabatanOption, jabatanBadge } from './shared'
 
 interface UserRowProps {
   u: AdminUser
   isSelf: boolean
   isOnline: boolean
-  onChangeRole: (id: string, role: string) => void
+  jabatanOptions: JabatanOption[]
+  onAssignJabatan: (id: string, jabatanId: string | null) => void
   onToggleBlock: (id: string, blocked: boolean) => void
 }
 
-export function UserRow({ u, isSelf, isOnline, onChangeRole, onToggleBlock }: UserRowProps) {
-  const badge = roleBadge[u.role] ?? roleBadge.USER
+export function UserRow({ u, isSelf, isOnline, jabatanOptions, onAssignJabatan, onToggleBlock }: UserRowProps) {
+  const badge = jabatanBadge(u)
 
   return (
     <Table.Tr opacity={u.blocked ? 0.5 : 1}>
@@ -70,28 +71,30 @@ export function UserRow({ u, isSelf, isOnline, onChangeRole, onToggleBlock }: Us
         )}
       </Table.Td>
       <Table.Td ta="right">
-        {!isSelf && u.role !== 'SUPER_ADMIN' && (
-          <Menu shadow="md" width={200} position="bottom-end">
+        {!isSelf && !u.isSuperAdmin && (
+          <Menu shadow="md" width={220} position="bottom-end">
             <Menu.Target>
               <ActionIcon variant="subtle" color="gray">
                 <TbDots size={16} />
               </ActionIcon>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Label>Role</Menu.Label>
-              {u.role !== 'USER' && (
-                <Menu.Item leftSection={<TbShieldOff size={14} />} onClick={() => onChangeRole(u.id, 'USER')}>
-                  Set as User
+              <Menu.Label>Jabatan</Menu.Label>
+              {jabatanOptions.length === 0 && (
+                <Menu.Item disabled c="dimmed">
+                  Belum ada jabatan
                 </Menu.Item>
               )}
-              {u.role !== 'QC' && (
-                <Menu.Item leftSection={<TbBug size={14} />} onClick={() => onChangeRole(u.id, 'QC')}>
-                  Set as QC
-                </Menu.Item>
-              )}
-              {u.role !== 'ADMIN' && (
-                <Menu.Item leftSection={<TbShieldCheck size={14} />} onClick={() => onChangeRole(u.id, 'ADMIN')}>
-                  Set as Admin
+              {jabatanOptions
+                .filter((j) => j.id !== u.jabatanId)
+                .map((j) => (
+                  <Menu.Item key={j.id} onClick={() => onAssignJabatan(u.id, j.id)}>
+                    {j.nama}
+                  </Menu.Item>
+                ))}
+              {u.jabatanId && (
+                <Menu.Item leftSection={<TbUserOff size={14} />} onClick={() => onAssignJabatan(u.id, null)}>
+                  Unassign Jabatan
                 </Menu.Item>
               )}
               <Menu.Divider />

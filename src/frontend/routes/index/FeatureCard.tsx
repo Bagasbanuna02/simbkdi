@@ -1,22 +1,15 @@
 import { Text } from '@mantine/core'
+import { useEffect, useRef, useState } from 'react'
 import { FcGoogle } from 'react-icons/fc'
 import { SiBun, SiPostgresql, SiPrisma, SiReact, SiRedis, SiVite } from 'react-icons/si'
-import {
-  TbBolt,
-  TbDatabase,
-  TbKey,
-  TbShieldCheck,
-  TbUsers,
-  TbWifi,
-} from 'react-icons/tb'
-import { useEffect, useRef, useState } from 'react'
+import { TbBolt, TbDatabase, TbKey, TbShieldCheck, TbUsers, TbWifi } from 'react-icons/tb'
 
 export const features = [
   {
     icon: TbShieldCheck,
     color: '#4f8ef7',
     title: 'Secure Auth',
-    desc: 'Google OAuth + email/password. HttpOnly signed cookies, Redis sessions, blocked-user guard.',
+    desc: 'Google OAuth. HttpOnly signed cookies, Redis sessions, blocked-user guard.',
   },
   {
     icon: TbBolt,
@@ -40,7 +33,7 @@ export const features = [
     icon: TbUsers,
     color: '#ec4899',
     title: 'Role Access',
-    desc: 'Four roles: USER, QC, ADMIN, SUPER_ADMIN. Fine-grained route guards and permission layers.',
+    desc: 'Dynamic Jabatan-based permissions. Super Admin plus per-position permission layers.',
   },
   {
     icon: TbKey,

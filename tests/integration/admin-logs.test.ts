@@ -8,8 +8,8 @@ let nonAdminCookie: string
 
 beforeAll(async () => {
   await cleanupTestData()
-  const sa = await seedTestUser('sa@logs.test', 'pass123', 'SA', 'SUPER_ADMIN')
-  const usr = await seedTestUser('usr@logs.test', 'pass123', 'User', 'USER')
+  const sa = await seedTestUser('sa@logs.test', 'SA', { isSuperAdmin: true })
+  const usr = await seedTestUser('usr@logs.test', 'User')
   superAdminCookie = `better-auth.session_token=${await createTestSession(sa.id)}`
   nonAdminCookie = `better-auth.session_token=${await createTestSession(usr.id)}`
 })
@@ -63,8 +63,8 @@ describe('GET /api/admin/logs/audit', () => {
     // Create some audit entries
     await prisma.auditLog.createMany({
       data: [
-        { action: 'LOGIN', detail: 'test', ip: '127.0.0.1' },
-        { action: 'LOGOUT', detail: 'test', ip: '127.0.0.1' },
+        { action: 'LOGIN', metadata: { detail: 'test' }, ip: '127.0.0.1' },
+        { action: 'LOGOUT', metadata: { detail: 'test' }, ip: '127.0.0.1' },
       ],
     })
   })

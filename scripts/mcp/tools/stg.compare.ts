@@ -167,9 +167,9 @@ export function registerCompareTools(server: McpServer) {
   server.registerTool(
     'stg_compare_users',
     {
-      title: 'STG vs Local: Compare user count & roles',
+      title: 'STG vs Local: Compare user count & jabatan',
       description:
-        'Quick summary of user counts per role on STG vs local. Useful to spot if seed data or migrations diverged.',
+        'Quick summary of user counts per jabatan on STG vs local. Useful to spot if seed data or migrations diverged.',
       inputSchema: z.object({
         localBaseUrl: z.string().default('http://localhost:3111'),
         localSecret: z.string().optional(),
@@ -189,15 +189,16 @@ export function registerCompareTools(server: McpServer) {
           body: JSON.stringify({ tool: 'db_list_users', input: { limit: 500 } }),
         }).then(async (r) => ({ status: r.status, ok: r.ok, data: await r.json().catch(() => null) })),
       ])
-      type User = { role: string; blocked: boolean }
+      type User = { isSuperAdmin: boolean; jabatanId: string | null; blocked: boolean }
       function summarizeUsers(users: User[]) {
-        const byRole: Record<string, number> = {}
+        const byJabatan: Record<string, number> = {}
         let blocked = 0
         for (const u of users) {
-          byRole[u.role] = (byRole[u.role] ?? 0) + 1
+          const key = u.isSuperAdmin ? 'SUPER_ADMIN' : (u.jabatanId ?? 'Belum ada jabatan')
+          byJabatan[key] = (byJabatan[key] ?? 0) + 1
           if (u.blocked) blocked++
         }
-        return { total: users.length, byRole, blocked }
+        return { total: users.length, byJabatan, blocked }
       }
       const stgUsers: User[] = stgRes.ok ? (stgRes.data as any)?.users ?? [] : []
       const localUsers: User[] = localRes.ok ? (localRes.data as any)?.users ?? [] : []

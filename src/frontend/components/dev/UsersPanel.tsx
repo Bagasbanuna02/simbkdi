@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSession } from '@/frontend/hooks/useAuth'
 import { usePresence } from '@/frontend/hooks/usePresence'
 import { apiFetch } from '@/frontend/lib/apiFetch'
-import type { AdminUser } from './shared'
+import type { AdminUser, JabatanOption } from './shared'
 import { UserRow } from './UsersPanel.row'
 
 export function UsersPanel() {
@@ -12,30 +12,23 @@ export function UsersPanel() {
     queryKey: ['admin', 'users'],
     queryFn: () => apiFetch<{ users: AdminUser[] }>('/api/admin/users'),
   })
+  const { data: jabatanData } = useQuery({
+    queryKey: ['admin', 'jabatan'],
+    queryFn: () => apiFetch<{ jabatan: JabatanOption[] }>('/api/admin/jabatan'),
+  })
   const { data: sessionData } = useSession()
   const currentUserId = sessionData?.user?.id
   const { onlineUserIds } = usePresence()
 
   const USERS_KEY = ['admin', 'users']
 
-  const changeRole = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: string }) =>
-      apiFetch(`/api/admin/users/${id}/role`, {
+  const assignJabatan = useMutation({
+    mutationFn: ({ id, jabatanId }: { id: string; jabatanId: string | null }) =>
+      apiFetch(`/api/admin/users/${id}/jabatan`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify({ jabatanId }),
       }),
-    onMutate: async ({ id, role }) => {
-      await queryClient.cancelQueries({ queryKey: USERS_KEY })
-      const previous = queryClient.getQueryData<{ users: AdminUser[] }>(USERS_KEY)
-      queryClient.setQueryData<{ users: AdminUser[] }>(USERS_KEY, (old) => ({
-        users: (old?.users ?? []).map((u) => (u.id === id ? { ...u, role: role as AdminUser['role'] } : u)),
-      }))
-      return { previous }
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(USERS_KEY, ctx.previous)
-    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
   })
 
@@ -61,6 +54,7 @@ export function UsersPanel() {
   })
 
   const users = data?.users ?? []
+  const jabatanOptions = jabatanData?.jabatan ?? []
 
   return (
     <Container size="lg" px={{ base: 0, sm: 'md' }}>
@@ -78,7 +72,7 @@ export function UsersPanel() {
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>User</Table.Th>
-                  <Table.Th>Role</Table.Th>
+                  <Table.Th>Jabatan</Table.Th>
                   <Table.Th>Status</Table.Th>
                   <Table.Th ta="right">Actions</Table.Th>
                 </Table.Tr>
@@ -99,7 +93,8 @@ export function UsersPanel() {
                     u={u}
                     isSelf={u.id === currentUserId}
                     isOnline={onlineUserIds.includes(u.id)}
-                    onChangeRole={(id, role) => changeRole.mutate({ id, role })}
+                    jabatanOptions={jabatanOptions}
+                    onAssignJabatan={(id, jabatanId) => assignJabatan.mutate({ id, jabatanId })}
                     onToggleBlock={(id, blocked) => toggleBlock.mutate({ id, blocked })}
                   />
                 ))}

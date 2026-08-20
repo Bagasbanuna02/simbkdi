@@ -9,7 +9,15 @@ import { indexRoute } from './routes/index'
 import { loginRoute } from './routes/login'
 import { profileRoute } from './routes/profile'
 
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, devRoute, dashboardRoute, profileRoute, blockedRoute, changelogRoute])
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  loginRoute,
+  devRoute,
+  dashboardRoute,
+  profileRoute,
+  blockedRoute,
+  changelogRoute,
+])
 
 export const router = createRouter({
   routeTree,

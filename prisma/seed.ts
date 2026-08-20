@@ -1,6 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '../generated/prisma/client'
-import { scrypt, randomBytes } from 'node:crypto'
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }),
@@ -8,63 +7,69 @@ const prisma = new PrismaClient({
 
 const SUPER_ADMIN_EMAILS = (process.env.SUPER_ADMIN_EMAIL ?? '').split(',').map((e) => e.trim()).filter(Boolean)
 
-/** Hash using Better Auth's scrypt format: "salt:hex" */
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString('hex')
-  const key = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(
-      password.normalize('NFKC'),
-      salt,
-      64,
-      { N: 16384, r: 16, p: 1, maxmem: 128 * 16384 * 16 * 2 },
-      (err, derivedKey) => (err ? reject(err) : resolve(derivedKey)),
-    )
+async function upsertUser(email: string, name: string, isSuperAdmin: boolean) {
+  await prisma.user.upsert({
+    where: { email },
+    update: { name, isSuperAdmin },
+    create: { email, name, isSuperAdmin },
   })
-  return `${salt}:${key.toString('hex')}`
+  console.log(`Seeded: ${email}${isSuperAdmin ? ' (SUPER_ADMIN)' : ''}`)
 }
 
-async function upsertUser(
-  email: string,
-  password: string,
-  name: string,
-  role: 'USER' | 'ADMIN' | 'QC' | 'SUPER_ADMIN',
-) {
-  const hashed = await hashPassword(password)
+const KAS_KATEGORI: { nama: string; tipe: 'PEMASUKAN' | 'PENGELUARAN' }[] = [
+  { nama: 'Infaq Jumat', tipe: 'PEMASUKAN' },
+  { nama: 'Infaq Harian', tipe: 'PEMASUKAN' },
+  { nama: 'Donasi', tipe: 'PEMASUKAN' },
+  { nama: 'Zakat', tipe: 'PEMASUKAN' },
+  { nama: 'Wakaf', tipe: 'PEMASUKAN' },
+  { nama: 'Hibah', tipe: 'PEMASUKAN' },
+  { nama: 'Lainnya', tipe: 'PEMASUKAN' },
+  { nama: 'Operasional', tipe: 'PENGELUARAN' },
+  { nama: 'Renovasi', tipe: 'PENGELUARAN' },
+  { nama: 'Kegiatan', tipe: 'PENGELUARAN' },
+  { nama: 'Honorarium', tipe: 'PENGELUARAN' },
+  { nama: 'Lainnya', tipe: 'PENGELUARAN' },
+]
 
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: { name, role },
-    create: { email, name, role },
-  })
+async function seedKasKategori() {
+  for (const k of KAS_KATEGORI) {
+    await prisma.kasKategori.upsert({
+      where: { nama_tipe: { nama: k.nama, tipe: k.tipe } },
+      update: {},
+      create: k,
+    })
+  }
+  console.log(`Seeded: ${KAS_KATEGORI.length} KasKategori`)
+}
 
-  await prisma.account.upsert({
-    where: { id: `${user.id}-credential` },
-    update: { password: hashed },
+async function seedMusholaConfig() {
+  await prisma.musholaConfig.upsert({
+    where: { id: 1 },
+    update: {},
     create: {
-      id: `${user.id}-credential`,
-      accountId: user.id,
-      providerId: 'credential',
-      userId: user.id,
-      password: hashed,
+      id: 1,
+      nama: 'Musholla Baitul Karim Darul Iman',
+      alamat: 'Alamat belum diisi — update via /dev',
     },
   })
-
-  console.log(`Seeded: ${email} (${role})`)
+  console.log('Seeded: MusholaConfig (id=1)')
 }
 
 async function main() {
-  await upsertUser('superadmin@example.com', 'superadmin123', 'Super Admin', 'SUPER_ADMIN')
-  await upsertUser('admin@example.com', 'admin123', 'Admin', 'ADMIN')
-  await upsertUser('qc@example.com', 'qc123', 'QC Officer', 'QC')
-  await upsertUser('user@example.com', 'user123', 'User', 'USER')
+  await upsertUser('superadmin@example.com', 'Super Admin', true)
+  await upsertUser('admin@example.com', 'Admin', false)
+  await upsertUser('user@example.com', 'User', false)
 
   for (const email of SUPER_ADMIN_EMAILS) {
     const user = await prisma.user.findUnique({ where: { email } })
-    if (user && user.role !== 'SUPER_ADMIN') {
-      await prisma.user.update({ where: { email }, data: { role: 'SUPER_ADMIN' } })
+    if (user && !user.isSuperAdmin) {
+      await prisma.user.update({ where: { email }, data: { isSuperAdmin: true } })
       console.log(`Promoted to SUPER_ADMIN: ${email}`)
     }
   }
+
+  await seedKasKategori()
+  await seedMusholaConfig()
 }
 
 main()

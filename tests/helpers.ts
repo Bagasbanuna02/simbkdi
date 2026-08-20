@@ -1,29 +1,12 @@
 import { prisma } from '../src/lib/db'
 import { createApp } from '../src/app'
 import { env } from '../src/lib/env'
-import { createHmac } from 'node:crypto'
-import { scrypt, randomBytes } from 'node:crypto'
 
 export { prisma }
 
 export function createTestApp() {
   const app = createApp()
   return app
-}
-
-/** Hash password using Better Auth's scrypt format: "salt:hex" */
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString('hex')
-  const key = await new Promise<Buffer>((resolve, reject) => {
-    scrypt(
-      password.normalize('NFKC'),
-      salt,
-      64,
-      { N: 16384, r: 16, p: 1, maxmem: 128 * 16384 * 16 * 2 },
-      (err, derivedKey) => (err ? reject(err) : resolve(derivedKey)),
-    )
-  })
-  return `${salt}:${key.toString('hex')}`
 }
 
 /** Sign a token with HMAC-SHA256 — matches Better Auth's makeSignature() */
@@ -40,31 +23,17 @@ async function signToken(token: string): Promise<string> {
   return `${token}.${b64}`
 }
 
-/** Create a test user with Better Auth-compatible scrypt password. */
+/** Create a test user. Auth is Google OAuth only — no password/Account credential involved. */
 export async function seedTestUser(
   email = 'test@example.com',
-  password = 'test123',
   name = 'Test User',
-  role: 'USER' | 'QC' | 'ADMIN' | 'SUPER_ADMIN' = 'USER',
+  opts: { isSuperAdmin?: boolean; jabatanId?: string | null } = {},
 ) {
-  const hashed = await hashPassword(password)
-
+  const { isSuperAdmin = false, jabatanId = null } = opts
   const user = await prisma.user.upsert({
     where: { email },
-    update: { name, role },
-    create: { email, name, role },
-  })
-
-  await prisma.account.upsert({
-    where: { id: `${user.id}-credential` },
-    update: { password: hashed },
-    create: {
-      id: `${user.id}-credential`,
-      accountId: user.id,
-      providerId: 'credential',
-      userId: user.id,
-      password: hashed,
-    },
+    update: { name, isSuperAdmin, jabatanId },
+    create: { email, name, isSuperAdmin, jabatanId },
   })
 
   return user
@@ -101,6 +70,7 @@ export async function cleanupTestData() {
   await prisma.session.deleteMany()
   await prisma.account.deleteMany()
   await prisma.user.deleteMany()
+  await prisma.jabatan.deleteMany()
 }
 
 /** Throw unless the active connection is the isolated test database. */

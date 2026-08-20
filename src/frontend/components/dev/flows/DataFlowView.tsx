@@ -44,10 +44,10 @@ function DataFlowViewInner() {
         description: 'Session cookie → DB lookup',
       }),
       n('401', 500, 200, '401 Unauthorized', { color: 'red' }),
-      n('role-guard', 250, 310, 'Role Guard', {
+      n('role-guard', 250, 310, 'Permission Guard', {
         color: 'orange',
         type: 'decision',
-        description: 'SUPER_ADMIN / ADMIN / USER',
+        description: 'SUPER_ADMIN / Jabatan permissions',
       }),
       n('403', 500, 310, '403 Forbidden', { color: 'red' }),
       n('handler', 250, 420, 'Route Handler', { color: 'green', description: 'Business logic' }),
@@ -58,7 +58,7 @@ function DataFlowViewInner() {
       n('ws-auth', 700, 400, 'Cookie Auth', { color: 'yellow', type: 'decision' }),
       n('presence', 700, 500, 'Presence Tracker', { color: 'violet', description: 'In-memory Map' }),
       n('broadcast', 700, 600, 'Broadcast', { color: 'violet', description: 'Online users → admin subs' }),
-      n('audit-event', 100, 640, 'Audit Event', { color: 'orange', description: 'LOGIN, LOGOUT, ROLE_CHANGED...' }),
+      n('audit-event', 100, 640, 'Audit Event', { color: 'orange', description: 'LOGIN, LOGOUT, JABATAN_ASSIGNED...' }),
       n('audit-db', 100, 740, 'AuditLog (DB)', { color: 'orange', description: 'Auto-rotate > 90 days' }),
     ])
 

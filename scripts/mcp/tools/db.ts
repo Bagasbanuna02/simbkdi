@@ -10,17 +10,19 @@ export const dbTools: ToolModule = {
       'db_list_users',
       {
         title: 'List users',
-        description: 'List users with optional filters by role and blocked status',
+        description: 'List users with optional filters by isSuperAdmin, jabatan, and blocked status',
         inputSchema: z.object({
-          role: z.enum(['USER', 'ADMIN', 'SUPER_ADMIN']).optional(),
+          isSuperAdmin: z.boolean().optional(),
+          jabatanId: z.string().optional(),
           blocked: z.boolean().optional(),
           limit: z.number().int().min(1).max(500).default(50),
           search: z.string().optional().describe('Substring match on name or email'),
         }),
       },
-      async ({ role, blocked, limit, search }) => {
+      async ({ isSuperAdmin, jabatanId, blocked, limit, search }) => {
         const where: Record<string, unknown> = {}
-        if (role) where.role = role
+        if (typeof isSuperAdmin === 'boolean') where.isSuperAdmin = isSuperAdmin
+        if (jabatanId) where.jabatanId = jabatanId
         if (typeof blocked === 'boolean') where.blocked = blocked
         if (search) {
           where.OR = [
@@ -32,7 +34,16 @@ export const dbTools: ToolModule = {
           where,
           take: limit,
           orderBy: { createdAt: 'desc' },
-          select: { id: true, name: true, email: true, role: true, blocked: true, createdAt: true, updatedAt: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            isSuperAdmin: true,
+            jabatanId: true,
+            blocked: true,
+            createdAt: true,
+            updatedAt: true,
+          },
         })
         return jsonText({ count: users.length, users })
       },
@@ -57,7 +68,7 @@ export const dbTools: ToolModule = {
           include: { _count: { select: { sessions: true } } },
         })
         if (!user) return jsonText({ user: null })
-        const { password, _count, ...safe } = user
+        const { _count, ...safe } = user
         return jsonText({ user: { ...safe, sessionCount: _count.sessions } })
       },
     )
@@ -83,7 +94,7 @@ export const dbTools: ToolModule = {
           where,
           take: limit,
           orderBy: { createdAt: 'desc' },
-          include: { user: { select: { email: true, role: true } } },
+          include: { user: { select: { email: true, isSuperAdmin: true, jabatanId: true } } },
         })
         return jsonText({
           count: sessions.length,
@@ -92,7 +103,8 @@ export const dbTools: ToolModule = {
             token: `${s.token.slice(0, 8)}…`,
             userId: s.userId,
             userEmail: s.user.email,
-            userRole: s.user.role,
+            userIsSuperAdmin: s.user.isSuperAdmin,
+            userJabatanId: s.user.jabatanId,
             createdAt: s.createdAt,
             expiresAt: s.expiresAt,
             isExpired: s.expiresAt < new Date(),
@@ -108,7 +120,7 @@ export const dbTools: ToolModule = {
         description: 'Recent audit log entries, filterable by user or action',
         inputSchema: z.object({
           userId: z.string().optional(),
-          action: z.string().optional().describe('Exact action match, e.g. LOGIN, LOGOUT, ROLE_CHANGED'),
+          action: z.string().optional().describe('Exact action match, e.g. LOGIN, LOGOUT, JABATAN_ASSIGNED'),
           sinceISO: z.string().optional().describe('ISO timestamp lower bound'),
           limit: z.number().int().min(1).max(1000).default(100),
         }),

@@ -1,5 +1,5 @@
 import { createRoute, redirect } from '@tanstack/react-router'
-import { getDefaultRoute, type Role } from '@/frontend/hooks/useAuth'
+import { getDefaultRoute } from '@/frontend/hooks/useAuth'
 import { authClient } from '@/lib/auth-client'
 import { rootRoute } from './__root'
 import { HomePage } from './index/HomePage'
@@ -17,8 +17,12 @@ export const indexRoute = createRoute({
         },
       })
       if (data?.user) {
-        const role = (data.user.role ?? 'USER') as Role
-        throw redirect({ to: getDefaultRoute(role) })
+        throw redirect({
+          to: getDefaultRoute({
+            isSuperAdmin: data.user.isSuperAdmin ?? false,
+            jabatanId: data.user.jabatanId ?? null,
+          }),
+        })
       }
     } catch (e) {
       if (e instanceof Error) return

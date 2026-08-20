@@ -21,7 +21,6 @@ import '@xyflow/react/dist/style.css'
 import { modals } from '@mantine/modals'
 import {
   TbApi,
-  TbBug,
   TbChevronRight,
   TbCode,
   TbDatabase,
@@ -51,7 +50,6 @@ import { PlaceholderPanel } from '@/frontend/components/dev/PlaceholderPanel'
 import { ProjectPanel } from '@/frontend/components/dev/ProjectPanel'
 import { UserLogsPanel } from '@/frontend/components/dev/UserLogsPanel'
 import { UsersPanel } from '@/frontend/components/dev/UsersPanel'
-import { TicketsPanel } from '@/frontend/components/TicketsPanel'
 import { UserAvatar } from '@/frontend/components/UserAvatar'
 import { openWhatsNew } from '@/frontend/components/WhatsNewModal'
 import { useLogout, useSession } from '@/frontend/hooks/useAuth'
@@ -61,7 +59,6 @@ import { rootRoute } from './__root'
 const validTabs = [
   'overview',
   'users',
-  'tickets',
   'app-logs',
   'user-logs',
   'database',
@@ -89,7 +86,7 @@ export const devRoute = createRoute({
       if (!data?.user) throw redirect({ to: '/login' })
       const user = data.user
       if (user.blocked) throw redirect({ to: '/blocked' })
-      if (user.role !== 'SUPER_ADMIN') throw redirect({ to: '/profile' })
+      if (!user.isSuperAdmin) throw redirect({ to: '/profile' })
     } catch (e) {
       if (e instanceof Error) throw redirect({ to: '/login' })
       throw e
@@ -101,7 +98,6 @@ export const devRoute = createRoute({
 const navItems = [
   { label: 'Overview', icon: TbLayoutDashboard, key: 'overview' },
   { label: 'Users', icon: TbUsers, key: 'users' },
-  { label: 'Tickets', icon: TbBug, key: 'tickets' },
   { label: 'App Logs', icon: TbServer, key: 'app-logs' },
   { label: 'User Logs', icon: TbUserSearch, key: 'user-logs' },
   { label: 'Database', icon: TbDatabase, key: 'database' },
@@ -394,7 +390,6 @@ function DevPage() {
       <AppShell.Main>
         {active === 'overview' && <OverviewPanel />}
         {active === 'users' && <UsersPanel />}
-        {active === 'tickets' && <TicketsPanel />}
         {active === 'app-logs' && <AppLogsPanel />}
         {active === 'user-logs' && <UserLogsPanel />}
         {active === 'database' && <DatabasePanel />}
