@@ -34,8 +34,9 @@ export const devAuthRouter = new Elysia().get(
       data: { token, userId: user.id, expiresAt, ipAddress: getIp(request) },
     })
 
-    const sessionPayload = JSON.stringify({ ...sessionRecord, user })
-    await redis.set(`ba:kv:${token}`, sessionPayload, 'EX', 7 * 24 * 60 * 60)
+    // Better Auth's secondaryStorage caches sessions under the raw token (no prefix).
+    const sessionPayload = JSON.stringify({ session: sessionRecord, user })
+    await redis.set(token, sessionPayload, 'EX', 7 * 24 * 60 * 60)
 
     appLog('info', `Dev-auth login: ${user.email} (superAdmin=${user.isSuperAdmin})`, getIp(request))
 

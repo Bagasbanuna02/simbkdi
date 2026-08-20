@@ -24,7 +24,8 @@ Google OAuth is the only sign-in method.
 
 ## Session Storage
 
-Sessions stored in Redis (`ba:kv:<token>`) and persisted to DB (`storeSessionInDatabase: true`).
+Sessions stored in Redis under the raw session token as key (no prefix) and persisted to DB
+(`storeSessionInDatabase: true`).
 Cookie: `better-auth.session_token=<token>.<HMAC-SHA256-b64>` (signed).
 Cookie cache **disabled** — jabatan/blocked can change; Redis is fast enough.
 
@@ -39,12 +40,13 @@ Cookie cache **disabled** — jabatan/blocked can change; Redis is fast enough.
 Two layers:
 1. `databaseHooks.user.create.before` — sets `isSuperAdmin: true` on first sign-up if email is in
    `SUPER_ADMIN_EMAILS`. Ensures first session has correct access.
-2. After sign-in hook — promotes existing users and patches `ba:kv:<token>` in Redis immediately.
+2. After sign-in hook — promotes existing users and overwrites their cached Redis session
+   (`src/lib/auth-session-cache.ts`, keyed by the raw token) immediately.
 
 ## Blocked Users
 
 After sign-in hook: deletes session + throws `APIError('FORBIDDEN')` if `user.blocked = true`.
-On admin block: deletes all DB sessions + deletes all `ba:kv:<token>` Redis keys for that user.
+On admin block: deletes all DB sessions + deletes all cached Redis session keys (raw token) for that user.
 
 ## AuthUser Shape (`src/lib/auth-middleware.ts`)
 

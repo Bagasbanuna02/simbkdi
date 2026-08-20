@@ -93,8 +93,8 @@ import { redis } from './lib/redis'
 
 | Key Pattern | Content | Owner |
 |-------------|---------|-------|
-| `ba:kv:<token>` | `{ session, user }` JSON — Better Auth session cache | Better Auth |
-| `ba:kv:active-sessions-<userId>` | `[{ token, expiresAt }]` — active session list | Better Auth |
+| `<token>` (raw session token, no prefix) | `{ session, user }` JSON — Better Auth session cache | Better Auth |
+| `active-sessions-<userId>` | `[{ token, expiresAt }]` — active session list | Better Auth |
 | `app:logs` | Redis List, max 500 entries (LTRIM) | `src/lib/applog.ts` |
 | `app:logs:next_id` | Auto-increment for log IDs | `src/lib/applog.ts` |
 

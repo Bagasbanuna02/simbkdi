@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { overwriteCachedSessionUser } from './auth-session-cache'
 import { prisma } from './db'
 import { env } from './env'
 import { redis } from './redis'
@@ -151,24 +152,15 @@ export const auth = betterAuth({
         })
 
         // Update Redis cache langsung agar getSession() pada request berikutnya
-        // sudah return isSuperAdmin true — bukan cache lama.
-        // Better Auth stores session di Redis sebagai: key="ba:kv:<token>", value={ session, user }
-        const token = newSession.session.token
-        const redisKey = `ba:kv:${token}`
-        const cached = await redis.get(redisKey)
-        if (cached) {
-          try {
-            const parsed = JSON.parse(cached)
-            if (parsed?.user) parsed.user.isSuperAdmin = true
-            const ttlSeconds = Math.floor((new Date(newSession.session.expiresAt).getTime() - Date.now()) / 1000)
-            if (ttlSeconds > 0) {
-              await redis.set(redisKey, JSON.stringify(parsed), 'EX', ttlSeconds)
-            }
-          } catch {
-            // Delete supaya request berikutnya re-fetch dari DB dengan status benar
-            await redis.del(redisKey)
-          }
-        }
+        // sudah return isSuperAdmin true — bukan cache lama. Better Auth's
+        // secondaryStorage caches sessions under the raw token (no prefix).
+        await overwriteCachedSessionUser(
+          newSession.session.token,
+          new Date(newSession.session.expiresAt),
+          newSession.session,
+          newSession.user,
+          { isSuperAdmin: true },
+        )
       }
     }),
   },

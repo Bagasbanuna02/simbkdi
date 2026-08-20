@@ -107,8 +107,9 @@ export const adminUsersWriteRouter = new Elysia({ tags: ['Admin — Users'] })
         }),
         ...(blocked ? [prisma.session.deleteMany({ where: { userId: params.id } })] : []),
       ])
+      // Better Auth's secondaryStorage caches sessions under the raw token (no prefix).
       for (const token of sessionTokens) {
-        await redis.del(`ba:kv:${token}`).catch((err: unknown) => {
+        await redis.del(token).catch((err: unknown) => {
           appLog('warn', `Failed to delete Redis session token on block: ${token}`, String(err))
         })
       }
